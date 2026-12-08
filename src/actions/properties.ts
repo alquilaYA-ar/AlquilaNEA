@@ -13,13 +13,21 @@ import { calculateMaxPhotos } from '@/lib/photo-limits';
 import { removeStorageFilesByUrls } from '@/lib/storage-cleanup';
 import { getClientIp, rateLimit, TOO_MANY_REQUESTS } from '@/lib/rate-limit';
 import { createPublicClient } from '@/lib/supabase/public';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 // Columnas públicas del perfil (NUNCA exponer email, teléfono ni flags de admin a visitantes)
 const PUBLIC_PROFILE_COLUMNS =
   'id, nombre_completo, nombre_inmobiliaria, matricula_inmobiliaria, tipo_anunciante, whatsapp, avatar_url, created_at';
 
-async function assertNotSuspended(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const { data } = await supabase.from('profiles').select('suspendido').eq('id', userId).single();
+const changeStatusSchema = z.object({
+  propertyId: z.string().uuid('Identificador de propiedad inválido'),
+  estado: z.enum(['activa', 'pausada', 'alquilada'], { message: 'Estado inválido' }),
+});
+
+/** Lanza si el usuario autenticado está suspendido (lee su propio perfil vía get_my_profile). */
+async function assertNotSuspended(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { data } = await supabase.rpc('get_my_profile').maybeSingle<{ suspendido?: boolean }>();
   if (data?.suspendido) {
     throw new Error('Tu cuenta está suspendida. Contactá a soporte.');
   }
@@ -29,7 +37,6 @@ function isOwnStorageUrl(url: string, userId: string) {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   return !!base && url.startsWith(`${base}/storage/v1/object/public/properties/${userId}/`);
 }
-import { revalidatePath } from 'next/cache';
 
 export async function searchProperties(filters: Partial<PropertyFilterInput> = {}) {
   const parsed = propertyFilterSchema.safeParse(filters);
@@ -201,12 +208,12 @@ export async function createProperty(input: CreatePropertyActionInput) {
     }
 
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `property:create:${user.id}:${ip}`, 10, 3600))) {
+    if (!(await rateLimit(`property:create:${user.id}:${ip}`, 10, 3600))) {
       throw new Error(TOO_MANY_REQUESTS);
     }
 
     const anuncianteId = user.id;
-    await assertNotSuspended(supabase, user.id);
+    await assertNotSuspended(supabase);
 
     // Validación estricta del lado del servidor (nunca confiar en el cliente)
     const parsed = createPropertySchema.safeParse(input);
@@ -306,7 +313,7 @@ export async function getMyProperties(): Promise<Propiedad[]> {
         provincias (*),
         localidades (*),
         barrios (*),
-        profiles (*),
+        profiles (${PUBLIC_PROFILE_COLUMNS}),
         propiedad_fotos (*)
       `)
       .eq('anunciante_id', user.id)
@@ -354,7 +361,7 @@ export async function updateProperty(input: UpdatePropertyActionInput) {
     }
 
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `property:update:${user.id}:${ip}`, 20, 3600))) {
+    if (!(await rateLimit(`property:update:${user.id}:${ip}`, 20, 3600))) {
       throw new Error(TOO_MANY_REQUESTS);
     }
 
@@ -365,7 +372,7 @@ export async function updateProperty(input: UpdatePropertyActionInput) {
     input = { ...input, ...parsed.data } as UpdatePropertyActionInput;
 
     if (input.estado === 'activa') {
-      await assertNotSuspended(supabase, user.id);
+      await assertNotSuspended(supabase);
     }
 
     // Actualizar estrictamente solo los campos modificables (SIN tocar ubicaciones)
@@ -416,7 +423,7 @@ export async function deleteProperty(propertyId: string) {
     if (!user) throw new Error('No autorizado.');
 
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `property:delete:${user.id}:${ip}`, 10, 3600))) {
+    if (!(await rateLimit(`property:delete:${user.id}:${ip}`, 10, 3600))) {
       throw new Error(TOO_MANY_REQUESTS);
     }
 
@@ -448,20 +455,39 @@ export async function deleteProperty(propertyId: string) {
   }
 }
 
-export async function changePropertyStatus(propertyId: string, nuevoEstado: 'activa' | 'pausada' | 'alquilada') {
+export async function changePropertyStatus(rawPropertyId: string, rawEstado: 'activa' | 'pausada' | 'alquilada') {
   try {
+    const parsed = changeStatusSchema.safeParse({ propertyId: rawPropertyId, estado: rawEstado });
+    if (!parsed.success) {
+      return { success: false, error: firstZodError(parsed.error) };
+    }
+    const { propertyId, estado } = parsed.data;
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) throw new Error('No autorizado.');
 
+    const ip = await getClientIp();
+    if (!(await rateLimit(`property:status:${user.id}:${ip}`, 30, 3600))) {
+      return { success: false, error: TOO_MANY_REQUESTS };
+    }
+
+    // Un suspendido no puede reactivar avisos (pausar o marcar alquilada sí está permitido)
+    if (estado === 'activa') {
+      await assertNotSuspended(supabase);
+    }
+
     const { error } = await supabase
       .from('propiedades')
-      .update({ estado: nuevoEstado })
+      .update({ estado })
       .eq('id', propertyId)
       .eq('anunciante_id', user.id);
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error('changePropertyStatus db error:', error);
+      throw new Error('No se pudo actualizar el estado de la publicación.');
+    }
 
     revalidatePath('/');
     revalidatePath('/propiedades');
@@ -482,7 +508,7 @@ export async function addPropertyPhotos(propertyId: string, fotosUrls: string[])
     if (!user) throw new Error('No autorizado.');
 
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `property:photos:add:${user.id}:${ip}`, 20, 3600))) {
+    if (!(await rateLimit(`property:photos:add:${user.id}:${ip}`, 20, 3600))) {
       throw new Error(TOO_MANY_REQUESTS);
     }
 
@@ -558,7 +584,7 @@ export async function deletePropertyPhoto(photoId: string, propertyId: string) {
     if (!user) throw new Error('No autorizado.');
 
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `property:photos:delete:${user.id}:${ip}`, 20, 3600))) {
+    if (!(await rateLimit(`property:photos:delete:${user.id}:${ip}`, 20, 3600))) {
       throw new Error(TOO_MANY_REQUESTS);
     }
 
@@ -636,7 +662,7 @@ export async function setCoverPhoto(photoId: string, propertyId: string) {
     if (!user) throw new Error('No autorizado.');
 
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `property:photos:cover:${user.id}:${ip}`, 20, 3600))) {
+    if (!(await rateLimit(`property:photos:cover:${user.id}:${ip}`, 20, 3600))) {
       throw new Error(TOO_MANY_REQUESTS);
     }
 

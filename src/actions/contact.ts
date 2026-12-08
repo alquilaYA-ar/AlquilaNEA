@@ -19,7 +19,7 @@ export async function submitContactMessage(raw: unknown) {
 
     const supabase = await createClient();
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `contact:ip:${ip}`, 5, 3600))) {
+    if (!(await rateLimit(`contact:ip:${ip}`, 5, 3600))) {
       return { success: false, error: TOO_MANY_REQUESTS };
     }
     const { data: { user } } = await supabase.auth.getUser();

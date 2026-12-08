@@ -1,57 +1,43 @@
+import 'server-only';
 import { headers } from 'next/headers';
-import { createClient } from '@/lib/supabase/server';
+import { getServiceClient } from '@/lib/supabase/service';
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
+export const TOO_MANY_REQUESTS = 'Demasiados intentos. Esperá unos minutos y volvé a intentar.';
 
+/**
+ * IP del cliente. En Vercel `x-real-ip` lo fija la plataforma y no se puede falsificar;
+ * el primer valor de `x-forwarded-for` sí lo puede mandar el cliente, por eso va último.
+ */
 export async function getClientIp(): Promise<string> {
   try {
     const h = await headers();
-    const fwd = h.get('x-forwarded-for');
-    if (fwd) return fwd.split(',')[0].trim().slice(0, 64);
-    return (h.get('x-real-ip') || 'unknown').slice(0, 64);
+    const ip = h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',').pop()?.trim();
+    return (ip || 'unknown').slice(0, 64);
   } catch {
     return 'unknown';
   }
 }
 
 /**
- * Devuelve true si la acción está permitida. Si la función SQL aún no existe
- * (no se ejecutó rate_limit.sql) o falla, NO bloquea al usuario (fail-open).
+ * Devuelve true si la acción está permitida.
+ * La función SQL solo es ejecutable con la service role key, así que nadie puede
+ * llamarla desde la API pública para bloquear a otro usuario.
+ *
+ * failClosed=false (default): si el rate limiter no está disponible, deja pasar.
+ * failClosed=true: si no está disponible, bloquea (usar en el panel de administración).
  */
 export async function rateLimit(
-  supabase: Supabase,
   key: string,
   max: number,
-  windowSeconds: number
+  windowSeconds: number,
+  { failClosed = false }: { failClosed?: boolean } = {}
 ): Promise<boolean> {
-  try {
-    const { data, error } = await supabase.rpc('check_rate_limit', {
-      p_key: key,
-      p_max: max,
-      p_window_seconds: windowSeconds,
-    });
-    if (error) {
-      console.warn('rateLimit unavailable:', error.message);
-      return true;
-    }
-    return data !== false;
-  } catch {
-    return true;
+  const supabase = getServiceClient();
+  if (!supabase) {
+    console.error('rateLimit: falta SUPABASE_SERVICE_ROLE_KEY');
+    return !failClosed;
   }
-}
 
-export const TOO_MANY_REQUESTS = 'Demasiados intentos. Esperá unos minutos y volvé a intentar.';
-
-/**
- * Fail-closed: si la función SQL no existe o falla, bloquea la acción.
- * Usar para operaciones críticas (especialmente panel de administración).
- */
-export async function rateLimitStrict(
-  supabase: Supabase,
-  key: string,
-  max: number,
-  windowSeconds: number
-): Promise<boolean> {
   try {
     const { data, error } = await supabase.rpc('check_rate_limit', {
       p_key: key,
@@ -59,12 +45,12 @@ export async function rateLimitStrict(
       p_window_seconds: windowSeconds,
     });
     if (error) {
-      console.error('rateLimitStrict error:', error.message);
-      return false;
+      console.error('rateLimit error:', error.message);
+      return !failClosed;
     }
     return data !== false;
   } catch (err) {
-    console.error('rateLimitStrict exception:', err);
-    return false;
+    console.error('rateLimit exception:', err);
+    return !failClosed;
   }
 }

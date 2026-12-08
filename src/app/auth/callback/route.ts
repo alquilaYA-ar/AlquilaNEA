@@ -2,28 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { type EmailOtpType } from '@supabase/supabase-js';
 import { getSiteUrl } from '@/lib/utils';
-
-// Whitelist de rutas internas permitidas después del callback de auth.
-// Evita open-redirect si un atacante manipula el parámetro ?next=.
-const ALLOWED_REDIRECT_PATHS = new Set([
-  '/',
-  '/admin',
-  '/mis-publicaciones',
-  '/mi-cuenta',
-  '/publicar',
-  '/nueva-clave',
-  '/propiedades',
-  '/contacto',
-]);
-
-function isAllowedRedirect(path: string): boolean {
-  if (!path.startsWith('/') || path.startsWith('//')) return false;
-  // Permitir subrutas de las rutas en whitelist (ej. /mis-publicaciones/editar/xxx)
-  for (const allowed of ALLOWED_REDIRECT_PATHS) {
-    if (path === allowed || path.startsWith(`${allowed}/`)) return true;
-  }
-  return false;
-}
+import { isAllowedRedirect, isAllowedUserRedirect } from '@/lib/redirect';
 
 function isTrustedOrigin(origin: string): boolean {
   // En desarrollo permitimos cualquier origin para no romper localhost
@@ -51,23 +30,13 @@ export async function GET(request: Request) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return fallback;
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('es_admin, tipo_anunciante')
-        .eq('id', user.id)
-        .single();
-
-      if (profile && (profile.es_admin === true || (profile.tipo_anunciante as string) === 'admin')) {
-        return '/admin';
-      }
+      const { data: isAdmin } = await supabase.rpc('is_admin');
+      if (isAdmin) return '/admin';
     } catch (err) {
       console.error('Error resolving user role in callback:', err);
     }
     // Un usuario no-admin nunca debe terminar en /admin ni en rutas externas
-    if (!fallback.startsWith('/') || fallback.startsWith('//') || fallback.startsWith('/admin')) {
-      return '/mis-publicaciones';
-    }
-    return fallback;
+    return isAllowedUserRedirect(fallback) ? fallback : '/mis-publicaciones';
   };
 
   // 1. Soporte para flujo PKCE (con parámetro ?code=...)
@@ -107,6 +76,6 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}${destination}`);
   }
 
-  // Si falló el código o expiró, redirigir al login con mensaje amigable
-  return NextResponse.redirect(`${origin}/login?verified=true`);
+  // Si falló el código o expiró, avisar al usuario (no mostrar un falso "verificado")
+  return NextResponse.redirect(`${origin}/login?error=link_expirado`);
 }

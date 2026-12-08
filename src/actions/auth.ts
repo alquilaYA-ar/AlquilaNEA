@@ -38,7 +38,7 @@ export async function signUp(rawInput: SignUpInput) {
     const siteUrl = getSiteUrl();
 
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `signup:ip:${ip}`, 5, 3600))) {
+    if (!(await rateLimit(`signup:ip:${ip}`, 5, 3600))) {
       return { success: false, error: TOO_MANY_REQUESTS };
     }
 
@@ -92,8 +92,8 @@ export async function signIn(rawEmail: string, rawPassword: string) {
 
     // Anti fuerza bruta: por IP (20 / 15 min) y por correo (6 / 15 min)
     const ip = await getClientIp();
-    const okIp = await rateLimit(supabase, `login:ip:${ip}`, 20, 900);
-    const okEmail = await rateLimit(supabase, `login:email:${email}`, 6, 900);
+    const okIp = await rateLimit(`login:ip:${ip}`, 20, 900);
+    const okEmail = await rateLimit(`login:email:${email}`, 6, 900);
     if (!okIp || !okEmail) {
       return { success: false, error: TOO_MANY_REQUESTS, isAdmin: false };
     }
@@ -107,20 +107,14 @@ export async function signIn(rawEmail: string, rawPassword: string) {
       return { success: false, error: error.message, isAdmin: false };
     }
 
-    let isAdmin = false;
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('es_admin, tipo_anunciante, suspendido')
-      .eq('id', data.user.id)
-      .single();
+    const { data: profile } = await supabase.rpc('get_my_profile').maybeSingle<Profile>();
 
     if (profile?.suspendido) {
       await supabase.auth.signOut();
       return { success: false, error: 'Tu cuenta está suspendida. Contactá a soporte.', isAdmin: false };
     }
-    if (profile && (profile.es_admin === true || (profile.tipo_anunciante as string) === 'admin')) {
-      isAdmin = true;
-    }
+    const { data: isAdminRpc } = await supabase.rpc('is_admin');
+    const isAdmin = isAdminRpc === true;
 
     revalidatePath('/', 'layout');
     return { success: true, user: data.user, isAdmin };
@@ -145,10 +139,8 @@ export async function getCurrentUser(): Promise<{ user: any; profile: Profile | 
     }
 
     const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single();
+      .rpc('get_my_profile')
+      .maybeSingle<Profile>();
 
     if (profileError || !profile) {
       // Perfil de respaldo desde la metadata si aún no se sincronizó
@@ -157,7 +149,8 @@ export async function getCurrentUser(): Promise<{ user: any; profile: Profile | 
         nombre_completo: user.user_metadata?.nombre_completo || 'Usuario',
         whatsapp: user.user_metadata?.whatsapp || '',
         email_contacto: user.email || '',
-        tipo_anunciante: user.user_metadata?.tipo_anunciante || 'dueno_directo',
+        // Nunca tomar roles de user_metadata: el usuario puede editarla a gusto.
+        tipo_anunciante: user.user_metadata?.tipo_anunciante === 'inmobiliaria' ? 'inmobiliaria' : 'dueno_directo',
         nombre_inmobiliaria: user.user_metadata?.nombre_inmobiliaria || null,
         matricula_inmobiliaria: user.user_metadata?.matricula_inmobiliaria || null,
         telefono: user.user_metadata?.telefono || null,
@@ -184,7 +177,7 @@ export async function requestPasswordReset(rawEmail: string) {
     const supabase = await createClient();
     const siteUrl = getSiteUrl();
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `reset:ip:${ip}`, 5, 3600)) || !(await rateLimit(supabase, `reset:email:${parsed.data}`, 3, 3600))) {
+    if (!(await rateLimit(`reset:ip:${ip}`, 5, 3600)) || !(await rateLimit(`reset:email:${parsed.data}`, 3, 3600))) {
       return { success: false, error: TOO_MANY_REQUESTS };
     }
     // Respuesta siempre genérica: no revelamos si el correo existe o no (anti-enumeración)
@@ -210,7 +203,7 @@ export async function updatePassword(rawPassword: string) {
       return { success: false, error: 'El enlace expiró. Solicitá uno nuevo.' };
     }
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `password:update:${user.id}:${ip}`, 5, 3600))) {
+    if (!(await rateLimit(`password:update:${user.id}:${ip}`, 5, 3600))) {
       return { success: false, error: TOO_MANY_REQUESTS };
     }
     const { error } = await supabase.auth.updateUser({ password: parsed.data });
@@ -237,7 +230,7 @@ export async function updateMyProfile(rawInput: UpdateProfileInput) {
     }
 
     const ip = await getClientIp();
-    if (!(await rateLimit(supabase, `profile:update:${user.id}:${ip}`, 10, 60))) {
+    if (!(await rateLimit(`profile:update:${user.id}:${ip}`, 10, 60))) {
       return { success: false, error: TOO_MANY_REQUESTS };
     }
 

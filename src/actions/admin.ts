@@ -3,7 +3,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { removeStorageFilesByUrls, removeUserStorageFolder } from '@/lib/storage-cleanup';
-import { getClientIp, rateLimitStrict, TOO_MANY_REQUESTS } from '@/lib/rate-limit';
+import { getClientIp, rateLimit, TOO_MANY_REQUESTS } from '@/lib/rate-limit';
+import type { Profile } from '@/types/database';
 
 export interface AdminStats {
   totalUsers: number;
@@ -72,17 +73,14 @@ export async function getAdminUsers(): Promise<AdminUsersData> {
   try {
     const { supabase } = await requireAdmin();
 
-    const { data: profiles, error: profErr } = await supabase
-      .from('profiles')
-      .select('*')
-      .order('created_at', { ascending: false });
+    const { data: profiles, error: profErr } = await supabase.rpc('admin_list_profiles');
 
     if (profErr) {
       console.error('Error fetching admin users:', profErr);
       throw new Error('No se pudieron cargar los usuarios.');
     }
 
-    const allProfiles = profiles || [];
+    const allProfiles: Profile[] = (profiles as Profile[] | null) || [];
 
     // Contar propiedades por usuario en una sola query liviana
     const { data: propCounts, error: countErr } = await supabase
@@ -133,16 +131,13 @@ export async function getAdminStats(): Promise<AdminStats> {
     const { supabase } = await requireAdmin();
 
     // 1. Obtener todos los perfiles de usuarios
-    const { data: profiles, error: profErr } = await supabase
-      .from('profiles')
-      .select('*')
-      .order('created_at', { ascending: false });
+    const { data: profiles, error: profErr } = await supabase.rpc('admin_list_profiles');
 
     if (profErr) {
       console.error('Error fetching admin profiles:', profErr);
     }
 
-    const allProfiles = profiles || [];
+    const allProfiles: Profile[] = (profiles as Profile[] | null) || [];
     const totalUsers = allProfiles.length;
     const duenosCount = allProfiles.filter((p) => p.tipo_anunciante === 'dueno_directo').length;
     const inmobiliariasCount = allProfiles.filter((p) => p.tipo_anunciante === 'inmobiliaria').length;
@@ -371,7 +366,7 @@ async function requireAdminWithRateLimit(
   const ip = await getClientIp();
   const key = `admin:${action}:${result.user.id}:${ip}`;
   // Fail-closed: si el rate limiting no está disponible, bloqueamos la acción admin.
-  if (!(await rateLimitStrict(result.supabase, key, maxRequests, windowSeconds))) {
+  if (!(await rateLimit(key, maxRequests, windowSeconds, { failClosed: true }))) {
     throw new Error(TOO_MANY_REQUESTS);
   }
   return result;

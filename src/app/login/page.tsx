@@ -5,16 +5,14 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Building2, Mail, Lock, UserCheck, Phone, CheckCircle2, Loader2, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { signIn, signUp, getCurrentUser } from '@/actions/auth';
+import { isAllowedUserRedirect } from '@/lib/redirect';
 
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawRedirect = searchParams.get('redirectTo');
-  // Solo se aceptan rutas internas; /admin jamás se usa como destino para no-admins
-  const explicitRedirect =
-    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.startsWith('/admin')
-      ? rawRedirect
-      : null;
+  // Solo rutas internas de la whitelist; /admin jamás se usa como destino para no-admins
+  const explicitRedirect = isAllowedUserRedirect(rawRedirect) ? rawRedirect : null;
   const isVerifiedParam = searchParams.get('verified') === 'true';
   const modeParam = searchParams.get('mode');
 
@@ -41,7 +39,11 @@ function LoginFormContent() {
   // Por defecto abre en Modo Iniciar Sesión (Login)
   const [isRegister, setIsRegister] = useState(modeParam === 'register');
   const [isPending, startTransition] = useTransition();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(
+    searchParams.get('error') === 'link_expirado'
+      ? 'El enlace es inválido o expiró. Pedí uno nuevo e intentá otra vez.'
+      : null
+  );
   const [emailSent, setEmailSent] = useState<string | null>(null);
 
   // Form State
