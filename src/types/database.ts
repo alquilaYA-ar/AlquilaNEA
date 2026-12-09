@@ -34,6 +34,7 @@ export interface Profile {
   tipo_anunciante: TipoAnunciante;
   es_admin?: boolean;
   suspendido?: boolean;
+  verificado?: boolean;
   nombre_completo: string;
   nombre_inmobiliaria?: string | null;
   matricula_inmobiliaria?: string | null;
@@ -64,6 +65,12 @@ export interface Propiedad {
   descripcion: string;
   direccion_calle?: string | null;
   mostrar_direccion_exacta: boolean;
+  latitud?: number | null;
+  longitud?: number | null;
+  amoblado?: boolean;
+  garantias?: string[];
+  deposito_meses?: number | null;
+  duracion_contrato_meses?: number | null;
   tipo_inmueble: TipoInmueble;
   ambientes: number;
   dormitorios: number;

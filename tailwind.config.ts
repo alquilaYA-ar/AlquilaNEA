@@ -1,5 +1,12 @@
 import type { Config } from "tailwindcss";
+import colors from "tailwindcss/colors";
 
+/**
+ * Tokens de marca AlquilaNEA
+ * - primary: naranja (acción principal, primary-600 = #ea580c = orange-600)
+ * - secondary: azul marino (Inmobiliaria, secondary-900 = #1e3a8a = blue-900)
+ * Se reutilizan las escalas de Tailwind para que las clases orange-* / blue-* existentes sigan coincidiendo.
+ */
 const config: Config = {
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
@@ -12,21 +19,22 @@ const config: Config = {
         background: "var(--background)",
         foreground: "var(--foreground)",
         primary: {
-          50: "#ecfdf5",
-          100: "#d1fae5",
-          500: "#10b981",
-          600: "#059669",
-          700: "#047857",
+          ...colors.orange,
+          DEFAULT: colors.orange[600],
+          foreground: "#ffffff",
         },
-        brand: {
-          emerald: "#059669",
-          navy: "#0f172a",
-          amber: "#f59e0b",
-        }
+        secondary: {
+          ...colors.blue,
+          DEFAULT: colors.blue[900],
+          foreground: "#ffffff",
+        },
+      },
+      borderRadius: {
+        control: "0.75rem", // inputs y botones (= rounded-xl)
+        card: "1rem", // tarjetas (= rounded-2xl)
       },
     },
   },
   plugins: [],
 };
 export default config;
-

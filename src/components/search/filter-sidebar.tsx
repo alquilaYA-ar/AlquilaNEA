@@ -1,13 +1,14 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Filter, RotateCcw } from 'lucide-react';
-import { TIPOS_INMUEBLE_LABELS } from '@/lib/validations/property';
+import { TIPOS_INMUEBLE_LABELS, GARANTIAS, GARANTIAS_LABELS } from '@/lib/validations/property';
 
 export function FilterSidebar() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const uid = useId();
 
   const [tipoAnunciante, setTipoAnunciante] = useState(searchParams.get('tipoAnunciante') || '');
   const [tipoInmueble, setTipoInmueble] = useState(searchParams.get('tipoInmueble') || '');
@@ -19,6 +20,8 @@ export function FilterSidebar() {
   const [patio, setPatio] = useState(searchParams.get('patio') === 'true');
   const [aceptaMascotas, setAceptaMascotas] = useState(searchParams.get('aceptaMascotas') === 'true');
   const [expensasIncluidas, setExpensasIncluidas] = useState(searchParams.get('expensasIncluidas') === 'true');
+  const [amoblado, setAmoblado] = useState(searchParams.get('amoblado') === 'true');
+  const [garantia, setGarantia] = useState(searchParams.get('garantia') || '');
   const [ordenarPor, setOrdenarPor] = useState(searchParams.get('ordenarPor') || 'recientes');
 
   const aplicarFiltros = () => {
@@ -53,6 +56,12 @@ export function FilterSidebar() {
 
     if (expensasIncluidas) params.set('expensasIncluidas', 'true');
     else params.delete('expensasIncluidas');
+
+    if (amoblado) params.set('amoblado', 'true');
+    else params.delete('amoblado');
+
+    if (garantia) params.set('garantia', garantia);
+    else params.delete('garantia');
 
     params.set('ordenarPor', ordenarPor);
     params.set('page', '1');
@@ -102,8 +111,8 @@ export function FilterSidebar() {
       </div>
 
       {/* 1. Tipo de Anunciante */}
-      <div role="group" aria-labelledby="filtro-anunciante">
-        <p id="filtro-anunciante" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+      <div role="group" aria-labelledby={`${uid}-anunciante`}>
+        <p id={`${uid}-anunciante`} className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Tipo de Anunciante
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -136,11 +145,11 @@ export function FilterSidebar() {
 
       {/* 2. Tipo de Inmueble */}
       <div>
-        <label htmlFor="filtro-tipo-inmueble" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+        <label htmlFor={`${uid}-tipo-inmueble`} className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Tipo de Inmueble
         </label>
         <select
-          id="filtro-tipo-inmueble"
+          id={`${uid}-tipo-inmueble`}
           value={tipoInmueble}
           onChange={(e) => setTipoInmueble(e.target.value)}
           className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -155,8 +164,8 @@ export function FilterSidebar() {
       </div>
 
       {/* 3. Ambientes */}
-      <div role="group" aria-labelledby="filtro-ambientes">
-        <p id="filtro-ambientes" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+      <div role="group" aria-labelledby={`${uid}-ambientes`}>
+        <p id={`${uid}-ambientes`} className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Cantidad de Ambientes
         </p>
         <div className="grid grid-cols-4 gap-1.5">
@@ -184,8 +193,8 @@ export function FilterSidebar() {
       </div>
 
       {/* 4. Rango de Precios */}
-      <div role="group" aria-labelledby="filtro-precio">
-        <p id="filtro-precio" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+      <div role="group" aria-labelledby={`${uid}-precio`}>
+        <p id={`${uid}-precio`} className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Precio mensual
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -211,8 +220,8 @@ export function FilterSidebar() {
       </div>
 
       {/* 5. Comodidades y Características */}
-      <div role="group" aria-labelledby="filtro-comodidades">
-        <p id="filtro-comodidades" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+      <div role="group" aria-labelledby={`${uid}-comodidades`}>
+        <p id={`${uid}-comodidades`} className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Comodidades
         </p>
         <div className="space-y-2 text-xs font-medium text-slate-700">
@@ -261,16 +270,45 @@ export function FilterSidebar() {
             />
             <span>Expensas Incluidas</span>
           </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={amoblado}
+              onChange={(e) => setAmoblado(e.target.checked)}
+              className="rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+            />
+            <span>Amoblado</span>
+          </label>
         </div>
+      </div>
+
+      {/* Garantía */}
+      <div>
+        <label htmlFor={`${uid}-garantia`} className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+          Garantía que tengo
+        </label>
+        <select
+          id={`${uid}-garantia`}
+          value={garantia}
+          onChange={(e) => setGarantia(e.target.value)}
+          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+        >
+          <option value="">Cualquiera</option>
+          {GARANTIAS.map((g) => (
+            <option key={g} value={g}>
+              {GARANTIAS_LABELS[g]}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* 6. Ordenar por */}
       <div>
-        <label htmlFor="filtro-orden" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+        <label htmlFor={`${uid}-orden`} className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Ordenar Por
         </label>
         <select
-          id="filtro-orden"
+          id={`${uid}-orden`}
           value={ordenarPor}
           onChange={(e) => setOrdenarPor(e.target.value)}
           className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"

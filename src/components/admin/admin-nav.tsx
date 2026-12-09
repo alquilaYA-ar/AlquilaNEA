@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, Building2, Inbox, Compass } from 'lucide-react';
+import { LayoutDashboard, Users, Building2, Inbox, Compass, Flag } from 'lucide-react';
 
 const ITEMS = [
   { href: '/admin', label: 'Resumen', icon: LayoutDashboard, exact: true },
   { href: '/admin/usuarios', label: 'Usuarios', icon: Users },
   { href: '/admin/publicaciones', label: 'Publicaciones', icon: Building2 },
   { href: '/admin/mensajes', label: 'Mensajes', icon: Inbox },
+  { href: '/admin/denuncias', label: 'Denuncias', icon: Flag },
 ];
 
 export function AdminNav() {

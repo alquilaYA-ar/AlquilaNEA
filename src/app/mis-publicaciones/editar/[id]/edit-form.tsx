@@ -2,6 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { LocationPicker } from '@/components/location/location-picker';
+import { RentalRequirementsFields, requirementsToInput } from '@/components/properties/rental-requirements-fields';
+import type { Garantia } from '@/lib/validations/property';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -52,7 +55,17 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Form State (Datos editables del inmueble)
+  const [requisitos, setRequisitos] = useState({
+    amoblado: property.amoblado ?? false,
+    garantias: (property.garantias ?? []) as Garantia[],
+    depositoMeses: property.deposito_meses != null ? String(property.deposito_meses) : '',
+    duracionContratoMeses: property.duracion_contrato_meses != null ? String(property.duracion_contrato_meses) : '',
+  });
   const [formData, setFormData] = useState({
+    direccionCalle: property.direccion_calle ?? '',
+    latitud: property.latitud != null ? Number(property.latitud) : null,
+    longitud: property.longitud != null ? Number(property.longitud) : null,
+    mostrarDireccionExacta: property.mostrar_direccion_exacta ?? false,
     titulo: property.titulo,
     descripcion: property.descripcion,
     tipoInmueble: property.tipo_inmueble,
@@ -284,6 +297,10 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
     try {
       const res = await updateProperty({
         propertyId: property.id,
+        direccionCalle: formData.direccionCalle || null,
+        latitud: formData.latitud,
+        longitud: formData.longitud,
+        mostrarDireccionExacta: formData.mostrarDireccionExacta,
         titulo: formData.titulo,
         descripcion: formData.descripcion,
         tipoInmueble: formData.tipoInmueble,
@@ -299,6 +316,7 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
         precioMensual: Number(formData.precioMensual),
         expensasIncluidas: formData.expensasIncluidas,
         expensasMonto: formData.expensasIncluidas ? 0 : Number(formData.expensasMonto || 0),
+        ...requirementsToInput(requisitos),
         estado: formData.estado,
       });
 
@@ -346,7 +364,7 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
         </div>
       )}
 
-      {/* BLOQUE DE UBICACIÓN FIJA (NO EDITABLE) */}
+      {/* BLOQUE DE UBICACIÓN: provincia/localidad fijas, dirección y mapa editables */}
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-2">
         <div className="flex items-center gap-2 text-slate-700">
           <div className="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
@@ -354,10 +372,10 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
           </div>
           <div>
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-              Ubicación Geográfica (Fija • No modificable)
+              Ubicación
             </span>
             <p className="text-xs text-slate-500">
-              Por transparencia con los inquilinos, la ubicación del inmueble no puede ser alterada una vez creado el aviso.
+              La provincia y la localidad no se pueden cambiar una vez creado el aviso. Podés completar o ajustar la dirección y el punto en el mapa; se guarda con el resto de los cambios.
             </p>
           </div>
         </div>
@@ -365,9 +383,18 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
         <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900 pl-9">
           <MapPin className="w-4 h-4 text-orange-600 shrink-0" aria-hidden="true" />
           <span>{ubicacionFijaTexto}</span>
-          {property.direccion_calle && (
-            <span className="text-slate-500 font-normal">• {property.direccion_calle}</span>
-          )}
+        </div>
+
+        <div className="pt-3">
+          <LocationPicker
+            value={{ direccion: formData.direccionCalle, lat: formData.latitud, lng: formData.longitud }}
+            onChange={(loc) =>
+              setFormData((prev) => ({ ...prev, direccionCalle: loc.direccion, latitud: loc.lat, longitud: loc.lng }))
+            }
+            exacta={formData.mostrarDireccionExacta}
+            onExactaChange={(exacta) => setFormData((prev) => ({ ...prev, mostrarDireccionExacta: exacta }))}
+            contextLabel={[property.localidades?.nombre, property.provincias?.nombre].filter(Boolean).join(', ')}
+          />
         </div>
       </div>
 
@@ -770,6 +797,12 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
             </fieldset>
           </div>
         </div>
+
+        {/* Requisitos del alquiler */}
+        <section className="space-y-3 pt-2 border-t border-slate-100" aria-labelledby="editar-requisitos-titulo">
+          <h3 id="editar-requisitos-titulo" className="text-sm font-bold text-slate-900 pt-3">Requisitos del alquiler</h3>
+          <RentalRequirementsFields value={requisitos} onChange={setRequisitos} />
+        </section>
 
         {/* Amenities */}
         <fieldset className="border-0 p-0 m-0 min-w-0">

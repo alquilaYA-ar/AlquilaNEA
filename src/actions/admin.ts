@@ -38,6 +38,7 @@ export interface AdminStats {
     email_contacto: string;
     whatsapp: string;
     suspendido: boolean;
+    verificado: boolean;
     created_at: string;
     propiedadesCount: number;
   }[];
@@ -64,6 +65,7 @@ export interface AdminUsersData {
     email_contacto: string;
     whatsapp: string;
     suspendido: boolean;
+    verificado: boolean;
     created_at: string;
     propiedadesCount: number;
   }[];
@@ -104,6 +106,7 @@ export async function getAdminUsers(): Promise<AdminUsersData> {
       email_contacto: prof.email_contacto,
       whatsapp: prof.whatsapp,
       suspendido: Boolean(prof.suspendido),
+      verificado: Boolean(prof.verificado),
       created_at: prof.created_at,
       propiedadesCount: propsByUser[prof.id] || 0,
     }));
@@ -238,6 +241,7 @@ export async function getAdminStats(): Promise<AdminStats> {
       email_contacto: prof.email_contacto,
       whatsapp: prof.whatsapp,
       suspendido: Boolean(prof.suspendido),
+      verificado: Boolean(prof.verificado),
       created_at: prof.created_at,
       propiedadesCount: propsByUser[prof.id] || 0,
     }));
@@ -534,6 +538,78 @@ export async function deletePropertyByAdmin(id: string) {
     await removeStorageFilesByUrls(supabase, (fotos || []).map((f: any) => f.storage_path));
     revalidatePath('/propiedades');
     revalidatePath('/');
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Confianza: anunciantes verificados y denuncias de avisos
+// ----------------------------------------------------------------------------
+
+export async function setUserVerified(userId: string, verificado: boolean) {
+  try {
+    if (!UUID_RE.test(userId)) throw new Error('Identificador inválido.');
+    const { supabase } = await requireAdminWithRateLimit('verify', 30, 60);
+    const { error } = await supabase.from('profiles').update({ verificado: verificado === true }).eq('id', userId);
+    if (error) {
+      console.error('setUserVerified db error:', error);
+      throw new Error('No se pudo actualizar la verificación.');
+    }
+    revalidatePath('/propiedades');
+    revalidatePath('/');
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
+export interface AdminReport {
+  id: string;
+  motivo: string;
+  detalle: string | null;
+  estado: 'pendiente' | 'revisada' | 'descartada';
+  created_at: string;
+  propiedad: { id: string; titulo: string; estado: string } | null;
+}
+
+export async function getReports(): Promise<{ success: boolean; reports: AdminReport[]; error?: string }> {
+  try {
+    const { supabase } = await requireAdmin();
+    const { data, error } = await supabase
+      .from('denuncias')
+      .select('id, motivo, detalle, estado, created_at, propiedades (id, titulo, estado)')
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (error) {
+      console.error('getReports db error:', error);
+      throw new Error('No se pudieron cargar las denuncias.');
+    }
+    const reports = (data || []).map((r: any) => ({
+      id: r.id,
+      motivo: r.motivo,
+      detalle: r.detalle,
+      estado: r.estado,
+      created_at: r.created_at,
+      propiedad: r.propiedades ?? null,
+    }));
+    return { success: true, reports };
+  } catch (err: any) {
+    return { success: false, reports: [], error: err.message };
+  }
+}
+
+export async function setReportState(id: string, estado: 'pendiente' | 'revisada' | 'descartada') {
+  try {
+    if (!UUID_RE.test(id)) throw new Error('Identificador inválido.');
+    if (!['pendiente', 'revisada', 'descartada'].includes(estado)) throw new Error('Estado inválido.');
+    const { supabase } = await requireAdminWithRateLimit('report-state', 60, 60);
+    const { error } = await supabase.from('denuncias').update({ estado }).eq('id', id);
+    if (error) {
+      console.error('setReportState db error:', error);
+      throw new Error('No se pudo actualizar la denuncia.');
+    }
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err.message };

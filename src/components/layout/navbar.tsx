@@ -7,7 +7,7 @@ export function Navbar() {
     <header className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand */}
-        <Link href="/" className="flex items-center gap-2.5 group">
+        <Link href="/" className="flex items-center gap-2.5 group min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-700 to-orange-500 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
             <Building2 className="w-5 h-5 text-white" />
           </div>
@@ -22,7 +22,7 @@ export function Navbar() {
         </Link>
 
         {/* Navigation & CTAs */}
-        <div className="flex items-center gap-3">
+        <nav aria-label="Principal" className="flex items-center gap-1.5 sm:gap-3">
           <Link
             href="/propiedades"
             className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition px-3 py-2 hidden sm:block"
@@ -38,7 +38,7 @@ export function Navbar() {
           </Link>
           
           <UserNav />
-        </div>
+        </nav>
       </div>
     </header>
   );

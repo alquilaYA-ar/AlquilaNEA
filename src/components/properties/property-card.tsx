@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { Bed, Bath, Car, Sparkles, Building2, UserCheck, MessageCircle, MapPin, PawPrint } from 'lucide-react';
+import { Bed, Bath, Car, Sparkles, Building2, UserCheck, MessageCircle, MapPin, PawPrint, BadgeCheck, Sofa } from 'lucide-react';
+import { isRecent, timeAgo } from '@/lib/dates';
 import { Propiedad } from '@/types/database';
 import { formatCurrency, buildWhatsAppLink, getSiteUrl } from '@/lib/utils';
 
@@ -52,6 +53,12 @@ export function PropertyCard({ property }: PropertyCardProps) {
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-900 text-white shadow-md">
               <Building2 className="w-3.5 h-3.5" />
               Inmobiliaria
+            </span>
+          )}
+
+          {isRecent(property.created_at) && (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white text-slate-900 shadow-sm">
+              Nuevo
             </span>
           )}
 
@@ -122,6 +129,12 @@ export function PropertyCard({ property }: PropertyCardProps) {
                 Cochera
               </span>
             )}
+            {property.amoblado && (
+              <span className="inline-flex items-center gap-1 text-slate-600">
+                <Sofa className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                Amoblado
+              </span>
+            )}
             {property.acepta_mascotas && (
               <span className="inline-flex items-center gap-1 text-slate-600">
                 <PawPrint className="w-3.5 h-3.5 text-slate-400" />
@@ -130,6 +143,17 @@ export function PropertyCard({ property }: PropertyCardProps) {
             )}
           </div>
         </div>
+
+        <p className="flex items-center gap-1 text-[11px] text-slate-500 -mt-2 mb-3">
+          {property.profiles?.verificado && (
+            <>
+              <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+              <span className="font-semibold text-emerald-700">Verificado</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          <span>Publicado {timeAgo(property.created_at)}</span>
+        </p>
 
         {/* Acciones */}
         <div className="flex items-center gap-2 pt-1">

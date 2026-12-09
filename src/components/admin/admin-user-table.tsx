@@ -13,9 +13,8 @@ import {
   Trash2,
   Loader2,
   Shield,
-  AlertTriangle,
-} from 'lucide-react';
-import { toggleSuspendUser, deleteUserByAdmin } from '@/actions/admin';
+  AlertTriangle, BadgeCheck } from 'lucide-react';
+import { toggleSuspendUser, deleteUserByAdmin, setUserVerified } from '@/actions/admin';
 
 interface AdminUser {
   id: string;
@@ -25,6 +24,7 @@ interface AdminUser {
   email_contacto: string;
   whatsapp: string;
   suspendido: boolean;
+  verificado: boolean;
   created_at: string;
   propiedadesCount: number;
 }
@@ -78,6 +78,23 @@ export function AdminUserTable({ initialUsers, currentAdminId }: AdminUserTableP
           ? `Usuario suspendido. Sus publicaciones han sido pausadas.`
           : `Usuario reactivado con éxito.`,
       });
+      setTimeout(() => setMessage(null), 4000);
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message || 'Error al procesar la solicitud.' });
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleToggleVerified = async (user: AdminUser) => {
+    const nuevo = !user.verificado;
+    setActionLoadingId(user.id);
+    setMessage(null);
+    try {
+      const res = await setUserVerified(user.id, nuevo);
+      if (!res.success) throw new Error(res.error || 'Error al actualizar la verificación.');
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, verificado: nuevo } : u)));
+      setMessage({ type: 'success', text: nuevo ? 'Anunciante marcado como verificado.' : 'Se quitó la verificación.' });
       setTimeout(() => setMessage(null), 4000);
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message || 'Error al procesar la solicitud.' });
@@ -261,6 +278,23 @@ export function AdminUserTable({ initialUsers, currentAdminId }: AdminUserTableP
                       </span>
                     ) : (
                       <div className="flex items-center justify-end gap-1.5">
+                        {/* Verificar anunciante (sello visible en sus avisos) */}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVerified(user)}
+                          disabled={isActionRunning}
+                          aria-pressed={user.verificado}
+                          aria-label={user.verificado ? `Quitar verificación a ${user.nombre_inmobiliaria || user.nombre_completo}` : `Verificar a ${user.nombre_inmobiliaria || user.nombre_completo}`}
+                          className={`p-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-1 border ${
+                            user.verificado
+                              ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          <BadgeCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span className="hidden sm:inline">{user.verificado ? 'Verificado' : 'Verificar'}</span>
+                        </button>
+
                         {/* Botón Suspender / Reactivar */}
                         <button
                           type="button"

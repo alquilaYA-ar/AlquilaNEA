@@ -15,10 +15,11 @@ import { getClientIp, rateLimit, TOO_MANY_REQUESTS } from '@/lib/rate-limit';
 import { createPublicClient } from '@/lib/supabase/public';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { approximateCoordinates, approximateStreetAddress } from '@/lib/location';
 
 // Columnas públicas del perfil (NUNCA exponer email, teléfono ni flags de admin a visitantes)
 const PUBLIC_PROFILE_COLUMNS =
-  'id, nombre_completo, nombre_inmobiliaria, matricula_inmobiliaria, tipo_anunciante, whatsapp, avatar_url, created_at';
+  'id, nombre_completo, nombre_inmobiliaria, matricula_inmobiliaria, tipo_anunciante, whatsapp, avatar_url, created_at, verificado';
 
 const changeStatusSchema = z.object({
   propertyId: z.string().uuid('Identificador de propiedad inválido'),
@@ -31,6 +32,53 @@ async function assertNotSuspended(supabase: Awaited<ReturnType<typeof createClie
   if (data?.suspendido) {
     throw new Error('Tu cuenta está suspendida. Contactá a soporte.');
   }
+}
+
+interface LocationInput {
+  direccionCalle?: string | null;
+  latitud?: number | null;
+  longitud?: number | null;
+  mostrarDireccionExacta?: boolean;
+}
+
+/**
+ * Columnas de ubicación a guardar. Si el anunciante no quiere mostrar la ubicación exacta,
+ * se guardan coordenadas redondeadas y la altura como centena: la real nunca llega a la base.
+ */
+function buildLocationColumns(loc: LocationInput) {
+  const exacta = loc.mostrarDireccionExacta === true;
+  const direccion = loc.direccionCalle?.trim() || null;
+  const hasCoords = typeof loc.latitud === 'number' && typeof loc.longitud === 'number';
+  const coords = hasCoords
+    ? exacta
+      ? { lat: loc.latitud as number, lng: loc.longitud as number }
+      : approximateCoordinates(loc.latitud as number, loc.longitud as number)
+    : null;
+
+  return {
+    direccion_calle: direccion && !exacta ? approximateStreetAddress(direccion) : direccion,
+    latitud: coords?.lat ?? null,
+    longitud: coords?.lng ?? null,
+    mostrar_direccion_exacta: exacta,
+  };
+}
+
+interface RequirementInput {
+  amoblado?: boolean;
+  garantias?: string[];
+  depositoMeses?: number | null;
+  duracionContratoMeses?: number | null;
+}
+
+/** Requisitos del alquiler (ya validados con zod). "Sin garantía" excluye a las demás. */
+function buildRequirementColumns(req: RequirementInput) {
+  const garantias = req.garantias?.includes('sin_garantia') ? ['sin_garantia'] : [...new Set(req.garantias ?? [])];
+  return {
+    amoblado: req.amoblado === true,
+    garantias,
+    deposito_meses: req.depositoMeses ?? null,
+    duracion_contrato_meses: req.duracionContratoMeses ?? null,
+  };
 }
 
 function isOwnStorageUrl(url: string, userId: string) {
@@ -75,6 +123,19 @@ export async function searchProperties(filters: Partial<PropertyFilterInput> = {
     if (validated.patio) query = query.eq('patio', true);
     if (validated.aceptaMascotas) query = query.eq('acepta_mascotas', true);
     if (validated.expensasIncluidas) query = query.eq('expensas_incluidas', true);
+    if (validated.amoblado) query = query.eq('amoblado', true);
+    if (validated.garantia) query = query.contains('garantias', [validated.garantia]);
+    if (validated.soloConUbicacion) query = query.not('latitud', 'is', null);
+    if (
+      validated.latMin != null && validated.latMax != null &&
+      validated.lngMin != null && validated.lngMax != null
+    ) {
+      query = query
+        .gte('latitud', validated.latMin)
+        .lte('latitud', validated.latMax)
+        .gte('longitud', validated.lngMin)
+        .lte('longitud', validated.lngMax);
+    }
 
     // Ordenamiento
     if (validated.ordenarPor === 'precio_asc') {
@@ -178,6 +239,13 @@ export interface CreatePropertyActionInput {
   localidadId: number;
   barrioId?: number | null;
   direccionCalle?: string;
+  latitud?: number | null;
+  longitud?: number | null;
+  mostrarDireccionExacta?: boolean;
+  amoblado?: boolean;
+  garantias?: string[];
+  depositoMeses?: number | null;
+  duracionContratoMeses?: number | null;
   titulo: string;
   descripcion: string;
   tipoInmueble: string;
@@ -244,7 +312,8 @@ export async function createProperty(input: CreatePropertyActionInput) {
         provincia_id: input.provinciaId,
         localidad_id: input.localidadId,
         barrio_id: input.barrioId || null,
-        direccion_calle: input.direccionCalle || null,
+        ...buildLocationColumns(input),
+        ...buildRequirementColumns(input),
         titulo: input.titulo,
         descripcion: input.descripcion,
         tipo_inmueble: input.tipoInmueble,
@@ -333,6 +402,14 @@ export async function getMyProperties(): Promise<Propiedad[]> {
 
 export interface UpdatePropertyActionInput {
   propertyId: string;
+  direccionCalle?: string | null;
+  latitud?: number | null;
+  longitud?: number | null;
+  mostrarDireccionExacta?: boolean;
+  amoblado?: boolean;
+  garantias?: string[];
+  depositoMeses?: number | null;
+  duracionContratoMeses?: number | null;
   titulo: string;
   descripcion: string;
   tipoInmueble: string;
@@ -375,10 +452,12 @@ export async function updateProperty(input: UpdatePropertyActionInput) {
       await assertNotSuspended(supabase);
     }
 
-    // Actualizar estrictamente solo los campos modificables (SIN tocar ubicaciones)
+    // Actualizar solo los campos modificables (provincia/localidad/barrio no se cambian al editar)
     const { error } = await supabase
       .from('propiedades')
       .update({
+        ...buildLocationColumns(input),
+        ...buildRequirementColumns(input),
         titulo: input.titulo,
         descripcion: input.descripcion,
         tipo_inmueble: input.tipoInmueble,

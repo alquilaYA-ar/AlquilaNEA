@@ -2,6 +2,12 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { LocationPicker } from '@/components/location/location-picker';
+import {
+  RentalRequirementsFields,
+  EMPTY_REQUIREMENTS,
+  requirementsToInput,
+} from '@/components/properties/rental-requirements-fields';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -54,11 +60,15 @@ export default function PublicarPage() {
   const [isDragging, setIsDragging] = useState(false);
 
   // Form State (Solo datos del inmueble, los datos del anunciante provienen del perfil autenticado)
+  const [requisitos, setRequisitos] = useState(EMPTY_REQUIREMENTS);
   const [formData, setFormData] = useState({
     provinciaId: '',
     localidadId: '',
     barrioId: '',
     direccionCalle: '',
+    latitud: null as number | null,
+    longitud: null as number | null,
+    mostrarDireccionExacta: false,
     titulo: '',
     descripcion: '',
     tipoInmueble: 'departamento',
@@ -75,6 +85,14 @@ export default function PublicarPage() {
     expensasIncluidas: true,
     expensasMonto: '',
   });
+
+  // "Localidad, Provincia" elegida: centra el mapa y mejora las sugerencias de direcciones
+  const locationContext = [
+    localidades.find((l) => String(l.id) === formData.localidadId)?.nombre,
+    provincias.find((p) => String(p.id) === formData.provinciaId)?.nombre,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   // 1. Verificar sesión del usuario
   useEffect(() => {
@@ -249,6 +267,9 @@ export default function PublicarPage() {
         localidadId: Number(formData.localidadId),
         barrioId: formData.barrioId ? Number(formData.barrioId) : null,
         direccionCalle: formData.direccionCalle || undefined,
+        latitud: formData.latitud,
+        longitud: formData.longitud,
+        mostrarDireccionExacta: formData.mostrarDireccionExacta,
         titulo: formData.titulo,
         descripcion: formData.descripcion,
         tipoInmueble: formData.tipoInmueble,
@@ -264,6 +285,7 @@ export default function PublicarPage() {
         precioMensual: Number(formData.precioMensual),
         expensasIncluidas: formData.expensasIncluidas,
         expensasMonto: formData.expensasIncluidas ? 0 : Number(formData.expensasMonto || 0),
+        ...requirementsToInput(requisitos),
         fotosUrls: uploadedUrls,
       });
 
@@ -505,20 +527,15 @@ export default function PublicarPage() {
               </div>
             </div>
 
-            <div>
-              <label htmlFor="publicar-direccion" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Calle y Altura aproximada (Opcional)
-              </label>
-              <input
-                id="publicar-direccion"
-                type="text"
-                placeholder="Ej: Junín al 900 o Av. Sarmiento 1200"
-                value={formData.direccionCalle}
-                maxLength={200}
-                onChange={(e) => setFormData({ ...formData, direccionCalle: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
-              />
-            </div>
+            <LocationPicker
+              value={{ direccion: formData.direccionCalle, lat: formData.latitud, lng: formData.longitud }}
+              onChange={(loc) =>
+                setFormData((prev) => ({ ...prev, direccionCalle: loc.direccion, latitud: loc.lat, longitud: loc.lng }))
+              }
+              exacta={formData.mostrarDireccionExacta}
+              onExactaChange={(exacta) => setFormData((prev) => ({ ...prev, mostrarDireccionExacta: exacta }))}
+              contextLabel={locationContext}
+            />
 
             <div className="flex justify-end pt-4">
               <button
@@ -652,6 +669,12 @@ export default function PublicarPage() {
                 </div>
               </fieldset>
             </div>
+
+            {/* REQUISITOS DEL ALQUILER */}
+            <section className="space-y-3 pt-2 border-t border-slate-100" aria-labelledby="requisitos-titulo">
+              <h3 id="requisitos-titulo" className="text-sm font-bold text-slate-900 pt-3">Requisitos del alquiler</h3>
+              <RentalRequirementsFields value={requisitos} onChange={setRequisitos} />
+            </section>
 
             {/* AMENITIES */}
             <fieldset className="border-0 p-0 m-0 min-w-0">

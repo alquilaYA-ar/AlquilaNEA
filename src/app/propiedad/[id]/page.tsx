@@ -17,12 +17,22 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  BadgeCheck,
+  ShieldCheck,
+  Sofa,
+  Wallet,
+  FileText,
 } from 'lucide-react';
 import { getPropertyById } from '@/actions/properties';
 import { formatCurrency, buildWhatsAppLink, getSiteUrl, safeJsonLd } from '@/lib/utils';
 
 import { PropertyGallery } from '@/components/properties/property-gallery';
 import { TrackPropertyView } from '@/components/properties/track-view';
+import { PropertyLocationMap } from '@/components/location/property-location-map';
+import { ShareButton } from '@/components/properties/share-button';
+import { ReportButton } from '@/components/properties/report-button';
+import { GARANTIAS_LABELS, type Garantia } from '@/lib/validations/property';
+import { timeAgo } from '@/lib/dates';
 
 // ISR: cada ficha de propiedad se cachea 60 segundos.
 export const revalidate = 60;
@@ -43,16 +53,6 @@ export async function generateMetadata({ params }: PropiedadDetallePageProps): P
     }
 
     const siteUrl = getSiteUrl();
-    const fotos = property.propiedad_fotos || [];
-    const portada = fotos.find((f) => f.es_portada) || fotos[0];
-    let imageUrl =
-      portada?.storage_path ||
-      '/placeholder-property.svg';
-
-    if (!imageUrl.startsWith('http')) {
-      imageUrl = `${siteUrl}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
-    }
-
     const ubicacion = [
       property.barrios?.nombre,
       property.localidades?.nombre,
@@ -74,22 +74,12 @@ export async function generateMetadata({ params }: PropiedadDetallePageProps): P
         siteName: 'AlquilaNEA',
         locale: 'es_AR',
         type: 'article',
-        images: [
-          {
-            url: imageUrl,
-            secureUrl: imageUrl,
-            width: 1200,
-            height: 630,
-            alt: property.titulo,
-            type: imageUrl.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
-          },
-        ],
+        // La imagen la genera src/app/propiedad/[id]/opengraph-image.tsx (foto + precio + ubicación)
       },
       twitter: {
         card: 'summary_large_image',
         title,
         description,
-        images: [imageUrl],
       },
     };
   } catch (err) {
@@ -137,6 +127,11 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
     property.provincias?.nombre,
   ].filter(Boolean).join(', ');
 
+  const hasCoords = property.latitud != null && property.longitud != null;
+  const garantias = property.garantias ?? [];
+  const hasRequirements =
+    garantias.length > 0 || property.deposito_meses != null || property.duracion_contrato_meses != null || !!property.amoblado;
+
   const listingJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'RealEstateListing',
@@ -159,11 +154,15 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
       addressLocality: property.localidades?.nombre,
       addressRegion: property.provincias?.nombre,
       addressCountry: 'AR',
+      ...(property.direccion_calle && property.mostrar_direccion_exacta ? { streetAddress: property.direccion_calle } : {}),
     },
+    ...(hasCoords && property.mostrar_direccion_exacta
+      ? { geo: { '@type': 'GeoCoordinates', latitude: Number(property.latitud), longitude: Number(property.longitud) } }
+      : {}),
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8 space-y-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(listingJsonLd) }}
@@ -204,6 +203,13 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
               </span>
             )}
 
+            {property.profiles?.verificado && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                <BadgeCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                Anunciante verificado
+              </span>
+            )}
+
             <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 capitalize">
               {property.tipo_inmueble}
             </span>
@@ -213,12 +219,22 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
             {property.titulo}
           </h1>
 
-          <div className="flex items-center gap-1 text-sm font-medium text-slate-500">
-            <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm font-medium text-slate-500">
+            <MapPin className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
             <span>{ubicacionTexto}</span>
             {property.direccion_calle && (
-              <span className="text-slate-400">• {property.direccion_calle}</span>
+              <span className="text-slate-500">• {property.direccion_calle}</span>
             )}
+            <span className="text-slate-500">• Publicado {timeAgo(property.created_at)}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <ShareButton
+              url={`${getSiteUrl()}/propiedad/${property.id}`}
+              title={property.titulo}
+              text={`${property.titulo} - ${formatCurrency(property.precio_mensual, property.moneda)} / mes en AlquilaNEA`}
+            />
+            <ReportButton propertyId={property.id} />
           </div>
         </div>
 
@@ -330,6 +346,89 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
             </div>
           </div>
 
+          {/* Requisitos del alquiler */}
+          {hasRequirements && (
+            <section className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm" aria-labelledby="requisitos-titulo">
+              <h2 id="requisitos-titulo" className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">
+                Requisitos para alquilar
+              </h2>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                {garantias.length > 0 && (
+                  <div className="flex gap-2.5 sm:col-span-2">
+                    <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
+                    <div>
+                      <dt className="font-bold text-slate-900">Garantías aceptadas</dt>
+                      <dd className="mt-1 flex flex-wrap gap-1.5">
+                        {garantias.map((g) => (
+                          <span key={g} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
+                            {GARANTIAS_LABELS[g as Garantia] ?? g}
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  </div>
+                )}
+                {property.deposito_meses != null && (
+                  <div className="flex gap-2.5">
+                    <Wallet className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
+                    <div>
+                      <dt className="font-bold text-slate-900">Depósito</dt>
+                      <dd className="text-slate-600">
+                        {property.deposito_meses === 0
+                          ? 'Sin depósito'
+                          : `${property.deposito_meses} ${property.deposito_meses === 1 ? 'mes' : 'meses'} de alquiler`}
+                      </dd>
+                    </div>
+                  </div>
+                )}
+                {property.duracion_contrato_meses != null && (
+                  <div className="flex gap-2.5">
+                    <FileText className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
+                    <div>
+                      <dt className="font-bold text-slate-900">Contrato</dt>
+                      <dd className="text-slate-600">
+                        {property.duracion_contrato_meses < 12
+                          ? `${property.duracion_contrato_meses} meses`
+                          : `${property.duracion_contrato_meses / 12} ${property.duracion_contrato_meses === 12 ? 'año' : 'años'}`}
+                      </dd>
+                    </div>
+                  </div>
+                )}
+                {property.amoblado && (
+                  <div className="flex gap-2.5">
+                    <Sofa className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
+                    <div>
+                      <dt className="font-bold text-slate-900">Amoblado</dt>
+                      <dd className="text-slate-600">Con muebles y equipamiento</dd>
+                    </div>
+                  </div>
+                )}
+              </dl>
+            </section>
+          )}
+
+          {/* Ubicación en el mapa */}
+          {hasCoords && (
+            <section className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm space-y-3" aria-labelledby="ubicacion-titulo">
+              <h2 id="ubicacion-titulo" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                Ubicación
+              </h2>
+              <p className="text-sm text-slate-700">
+                {[property.direccion_calle, ubicacionTexto].filter(Boolean).join(' • ')}
+              </p>
+              <PropertyLocationMap
+                lat={Number(property.latitud)}
+                lng={Number(property.longitud)}
+                exacta={property.mostrar_direccion_exacta}
+              />
+              {!property.mostrar_direccion_exacta && (
+                <p className="text-xs text-slate-500">
+                  Zona aproximada. El anunciante te pasa la dirección exacta cuando coordinás la visita.
+                </p>
+              )}
+            </section>
+          )}
+
           {/* Descripción Completa */}
           <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm space-y-3">
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">
@@ -348,9 +447,12 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Anunciante
               </span>
-              <h4 className="text-lg font-bold text-slate-900 mt-1">
+              <h2 className="text-lg font-bold text-slate-900 mt-1 flex items-center gap-1.5">
                 {property.profiles?.nombre_inmobiliaria || property.profiles?.nombre_completo}
-              </h4>
+                {property.profiles?.verificado && (
+                  <BadgeCheck className="w-5 h-5 text-emerald-600" aria-label="Anunciante verificado" />
+                )}
+              </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {isDuenoDirecto ? 'Propietario / Dueño Directo' : property.profiles?.matricula_inmobiliaria ? `Inmobiliaria • Matrícula: ${property.profiles.matricula_inmobiliaria}` : 'Inmobiliaria'}
               </p>
@@ -381,8 +483,8 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
               <div className="flex items-center gap-2 font-semibold text-slate-800">
                 <Calendar className="w-4 h-4 text-emerald-600" />
                 <span>
-                  Publicado el{' '}
-                  {new Date(property.created_at).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  Publicado {timeAgo(property.created_at)} (
+                  {new Date(property.created_at).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })})
                 </span>
               </div>
               <p className="text-[11px] text-slate-500">
@@ -392,6 +494,28 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
           </div>
         </div>
       </div>
+
+      {/* Barra fija de contacto en el celular (en desktop está la tarjeta lateral) */}
+      {whatsappNumber && (
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-base font-extrabold text-slate-900 truncate">
+              {formatCurrency(property.precio_mensual, property.moneda)}
+              <span className="text-xs font-normal text-slate-500"> / mes</span>
+            </div>
+            <div className="text-xs text-slate-500 truncate">{ubicacionTexto}</div>
+          </div>
+          <a
+            href={whatsappLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md"
+          >
+            <MessageCircle className="w-5 h-5 fill-white text-emerald-600" aria-hidden="true" />
+            WhatsApp
+          </a>
+        </div>
+      )}
     </div>
   );
 }
