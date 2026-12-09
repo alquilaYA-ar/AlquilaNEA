@@ -55,6 +55,7 @@ function LoginFormContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,6 +76,7 @@ function LoginFormContent() {
           tipoAnunciante,
           nombreInmobiliaria: tipoAnunciante === 'inmobiliaria' ? nombreInmobiliaria : undefined,
           matriculaInmobiliaria: tipoAnunciante === 'inmobiliaria' ? matriculaInmobiliaria : undefined,
+          aceptaTerminos,
         });
 
         if (!res.success) {
@@ -370,11 +372,20 @@ function LoginFormContent() {
           )}
 
           {isRegister && (
-            <p className="text-[11px] text-slate-500 -mt-2">
-              Al registrarte aceptás los{' '}
-              <Link href="/terminos" className="underline hover:text-orange-600">Términos y Condiciones</Link> y la{' '}
-              <Link href="/privacidad" className="underline hover:text-orange-600">Política de Privacidad</Link>.
-            </p>
+            <label className="flex items-start gap-2.5 text-xs text-slate-600 -mt-1 cursor-pointer">
+              <input
+                type="checkbox"
+                required
+                checked={aceptaTerminos}
+                onChange={(e) => setAceptaTerminos(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+              />
+              <span>
+                Soy mayor de 18 años y acepto los{' '}
+                <Link href="/terminos" target="_blank" className="underline hover:text-orange-600">Términos y Condiciones</Link> y la{' '}
+                <Link href="/privacidad" target="_blank" className="underline hover:text-orange-600">Política de Privacidad</Link>.
+              </span>
+            </label>
           )}
 
           {/* Botón Submit */}

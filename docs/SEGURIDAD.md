@@ -9,13 +9,16 @@ El código asume que en Supabase y Vercel hay cosas configuradas que **no están
 | 1 | `supabase/security_fixes_1_additive.sql` | Supabase → SQL Editor | ✅ Verificado el 08/12/2026 (existen `get_my_profile` y `admin_list_profiles`) |
 | 2 | Variable `SUPABASE_SERVICE_ROLE_KEY` (Production + Preview) | Vercel → Settings → Environment Variables (y redeploy) | ❓ Sin verificar |
 | 3 | `supabase/security_fixes_2_restrict.sql` (correr **después** del 2) | Supabase → SQL Editor | ❓ Sin verificar |
-| 4 | `supabase/ubicacion_mapa.sql` (columnas `latitud`/`longitud`), **antes** de desplegar el mapa | Supabase → SQL Editor | ❓ Pendiente |
-
-| 5 | `supabase/requisitos_y_confianza.sql` (requisitos, `verificado`, tabla `denuncias`), **antes** de desplegar | Supabase → SQL Editor | ❓ Pendiente |
+| 4 | `supabase/ubicacion_mapa.sql` (columnas `latitud`/`longitud`), **antes** de desplegar el mapa | Supabase → SQL Editor | ✅ Aplicado |
+| 5 | `supabase/requisitos_y_confianza.sql` (requisitos, `verificado`, tabla `denuncias`), **antes** de desplegar | Supabase → SQL Editor | ✅ Aplicado |
+| 6 | `supabase/borrar_mi_cuenta.sql` (función `delete_my_account`), **antes** de desplegar | Supabase → SQL Editor | ❓ Pendiente |
+| 7 | Activar **Analytics** en el proyecto | Vercel → Analytics → Enable | ❓ Pendiente |
+| 8 | Completar responsable, CUIT y domicilio en `src/lib/legal.ts` | Código | ❓ Pendiente |
 
 > Si al publicar o editar aparece un error con `latitud` o `longitud` ("column does not exist"), falta el paso 4.
 > Si el listado aparece **vacío** y los logs dicen `column profiles_1.verificado does not exist`, falta el paso 5.
 > Si /admin/denuncias dice que no se pudieron cargar, falta el paso 5.
+> Si "Eliminar mi cuenta" responde "No pudimos borrar la cuenta. Escribinos desde Contacto", falta el paso 6. Ojo: en ese caso las fotos del usuario ya se borraron del Storage, así que corré el paso 6 antes de desplegar.
 
 > Los archivos `supabase/*.sql` están en `.gitignore`: guardalos fuera del repo también (Drive, etc.).
 > **Nunca ejecutar `supabase/fix_handle_new_user.sql`**: es una versión vieja e insegura (permitía registrarse como admin).

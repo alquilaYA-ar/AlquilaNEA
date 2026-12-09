@@ -5,6 +5,7 @@ import { Profile } from '@/types/database';
 import { revalidatePath } from 'next/cache';
 import { getSiteUrl } from '@/lib/utils';
 import { getClientIp, rateLimit, TOO_MANY_REQUESTS } from '@/lib/rate-limit';
+import { removeStorageFilesByUrls, removeUserStorageFolder } from '@/lib/storage-cleanup';
 import {
   signUpSchema,
   signInSchema,
@@ -24,6 +25,7 @@ export interface SignUpInput {
   nombreInmobiliaria?: string;
   matriculaInmobiliaria?: string;
   telefono?: string;
+  aceptaTerminos: boolean;
 }
 
 export async function signUp(rawInput: SignUpInput) {
@@ -54,6 +56,8 @@ export async function signUp(rawInput: SignUpInput) {
           nombre_inmobiliaria: input.nombreInmobiliaria || null,
           matricula_inmobiliaria: input.matriculaInmobiliaria || null,
           telefono: input.telefono || null,
+          // Constancia de aceptación (mayoría de edad + Términos + Privacidad)
+          acepto_terminos_at: new Date().toISOString(),
         },
       },
     });
@@ -268,5 +272,61 @@ export async function updateMyProfile(rawInput: UpdateProfileInput) {
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err.message || 'No se pudieron guardar los cambios.' };
+  }
+}
+
+/**
+ * El usuario borra su propia cuenta, sus avisos y sus fotos (derecho de supresión, Ley 25.326).
+ * Pide la contraseña de nuevo para que una sesión robada o una pestaña abierta no alcancen.
+ */
+export async function deleteMyAccount(rawPassword: string) {
+  try {
+    const password = typeof rawPassword === 'string' ? rawPassword : '';
+    if (!password || password.length > 72) {
+      return { success: false, error: 'Ingresá tu contraseña para confirmar.' };
+    }
+
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.email) {
+      return { success: false, error: 'Tu sesión expiró. Volvé a iniciar sesión.' };
+    }
+
+    const ip = await getClientIp();
+    if (!(await rateLimit(`account:delete:${user.id}:${ip}`, 5, 3600))) {
+      return { success: false, error: TOO_MANY_REQUESTS };
+    }
+
+    const { error: authError } = await supabase.auth.signInWithPassword({ email: user.email, password });
+    if (authError) {
+      return { success: false, error: 'La contraseña no es correcta.' };
+    }
+
+    const { data: profile } = await supabase.rpc('get_my_profile').maybeSingle<Profile>();
+    if (profile?.es_admin) {
+      return { success: false, error: 'Las cuentas de administrador no se pueden borrar desde acá.' };
+    }
+
+    // Fotos del Storage primero: las filas se borran en cascada con la cuenta
+    const { data: fotos } = await supabase
+      .from('propiedad_fotos')
+      .select('storage_path, propiedades!inner(anunciante_id)')
+      .eq('propiedades.anunciante_id', user.id);
+    await removeStorageFilesByUrls(supabase, (fotos || []).map((f: { storage_path: string | null }) => f.storage_path));
+    await removeUserStorageFolder(supabase, user.id);
+
+    const { error: rpcError } = await supabase.rpc('delete_my_account');
+    if (rpcError) {
+      console.error('deleteMyAccount rpc error:', rpcError);
+      return { success: false, error: 'No pudimos borrar la cuenta. Escribinos desde Contacto y lo hacemos nosotros.' };
+    }
+
+    await supabase.auth.signOut();
+    revalidatePath('/', 'layout');
+    revalidatePath('/propiedades');
+    return { success: true };
+  } catch (err) {
+    console.error('deleteMyAccount error:', err);
+    return { success: false, error: 'No pudimos borrar la cuenta. Probá de nuevo en unos minutos.' };
   }
 }

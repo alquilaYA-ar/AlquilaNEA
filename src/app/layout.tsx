@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
+import { Analytics } from '@vercel/analytics/next';
 import { getSiteUrl, safeJsonLd } from '@/lib/utils';
 
 const siteUrl = getSiteUrl();
@@ -97,6 +98,8 @@ export default function RootLayout({
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
+        {/* Estadísticas de visitas anónimas y sin cookies (activar Analytics en el proyecto de Vercel) */}
+        <Analytics />
       </body>
     </html>
   );

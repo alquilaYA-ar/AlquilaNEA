@@ -52,6 +52,9 @@ export const signUpSchema = z
       .regex(/^[\p{L}\d\s.\-/]*$/u, 'La matrícula contiene caracteres no válidos')
       .optional(),
     telefono: phoneSchema.optional().or(z.literal('')),
+    aceptaTerminos: z.literal(true, {
+      errorMap: () => ({ message: 'Tenés que ser mayor de 18 años y aceptar los Términos y la Política de Privacidad.' }),
+    }),
   })
   .superRefine((val, ctx) => {
     if (val.tipoAnunciante === 'inmobiliaria' && !val.nombreInmobiliaria?.trim()) {
