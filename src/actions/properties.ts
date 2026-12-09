@@ -125,17 +125,6 @@ export async function searchProperties(filters: Partial<PropertyFilterInput> = {
     if (validated.expensasIncluidas) query = query.eq('expensas_incluidas', true);
     if (validated.amoblado) query = query.eq('amoblado', true);
     if (validated.garantia) query = query.contains('garantias', [validated.garantia]);
-    if (validated.soloConUbicacion) query = query.not('latitud', 'is', null);
-    if (
-      validated.latMin != null && validated.latMax != null &&
-      validated.lngMin != null && validated.lngMax != null
-    ) {
-      query = query
-        .gte('latitud', validated.latMin)
-        .lte('latitud', validated.latMax)
-        .gte('longitud', validated.lngMin)
-        .lte('longitud', validated.lngMax);
-    }
 
     // Ordenamiento
     if (validated.ordenarPor === 'precio_asc') {

@@ -11,9 +11,11 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://${supabaseHost} https://images.unsplash.com https://tile.openstreetmap.org`,
+  `img-src 'self' data: blob: https://${supabaseHost} https://images.unsplash.com`,
   "font-src 'self' data:",
   `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://photon.komoot.io${isDev ? " ws://localhost:*" : ""}`,
+  // Mapa de Google incrustado en la ficha y en el formulario de publicación
+  "frame-src https://maps.google.com https://www.google.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

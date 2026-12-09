@@ -1,15 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { Crosshair, Loader2, MapPin, Search } from 'lucide-react';
 import { searchAddresses, reverseGeocode, type GeoSuggestion } from '@/lib/geocoding';
-import { ARGENTINA_BOUNDS, DEFAULT_MAP_CENTER } from '@/lib/location';
-
-const LeafletMap = dynamic(() => import('./leaflet-map'), {
-  ssr: false,
-  loading: () => <div className="h-full w-full rounded-2xl bg-slate-100 animate-pulse" aria-hidden="true" />,
-});
+import { ARGENTINA_BOUNDS } from '@/lib/location';
+import { GoogleMapEmbed } from './google-map-embed';
 
 export interface LocationValue {
   direccion: string;
@@ -22,7 +17,7 @@ interface LocationPickerProps {
   onChange: (value: LocationValue) => void;
   exacta: boolean;
   onExactaChange: (exacta: boolean) => void;
-  /** "Localidad, Provincia" elegida en el formulario: centra el mapa y sesga las sugerencias. */
+  /** "Localidad, Provincia" elegida en el formulario: sesga las sugerencias hacia esa zona. */
   contextLabel?: string;
 }
 
@@ -48,11 +43,6 @@ export function LocationPicker({ value, onChange, exacta, onExactaChange, contex
   const [loading, setLoading] = useState(false);
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [view, setView] = useState<{ center: [number, number]; zoom: number }>(() =>
-    value.lat != null && value.lng != null
-      ? { center: [value.lat, value.lng], zoom: 16 }
-      : { center: DEFAULT_MAP_CENTER, zoom: 12 }
-  );
   const [near, setNear] = useState<{ lat: number; lng: number } | undefined>(undefined);
 
   const skipNextSearch = useRef(false);
@@ -60,20 +50,16 @@ export function LocationPicker({ value, onChange, exacta, onExactaChange, contex
   const reverseAbortRef = useRef<AbortController | null>(null);
   const hasPin = value.lat != null && value.lng != null;
 
-  // Al elegir localidad en el formulario: centrar el mapa ahí y sesgar las sugerencias
+  // Al elegir localidad en el formulario: sesgar las sugerencias hacia esa zona
   useEffect(() => {
     if (!contextLabel) return;
     const controller = new AbortController();
     searchAddresses(`${contextLabel}, Argentina`, { signal: controller.signal, limit: 1 })
       .then(([place]) => {
-        if (!place) return;
-        setNear({ lat: place.lat, lng: place.lng });
-        if (!hasPin) setView({ center: [place.lat, place.lng], zoom: 13 });
+        if (place) setNear({ lat: place.lat, lng: place.lng });
       })
       .catch(() => {});
     return () => controller.abort();
-    // hasPin a propósito fuera de deps: solo recentrar cuando cambia la localidad
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contextLabel]);
 
   // Autocompletado con debounce
@@ -105,7 +91,7 @@ export function LocationPicker({ value, onChange, exacta, onExactaChange, contex
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
           setSuggestions([]);
-          setMessage('No pudimos buscar direcciones. Podés marcar el punto en el mapa.');
+          setMessage('No pudimos buscar direcciones. Probá de nuevo en unos segundos.');
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -121,11 +107,10 @@ export function LocationPicker({ value, onChange, exacta, onExactaChange, contex
     setOpen(false);
     setSuggestions([]);
     setMessage(null);
-    setView({ center: [s.lat, s.lng], zoom: 17 });
     onChange({ direccion: s.address, lat: s.lat, lng: s.lng });
   };
 
-  // Click en el mapa / arrastrar el pin / "usar mi ubicación"
+  // "Usar mi ubicación": guarda el punto y busca la dirección que le corresponde
   const pickPoint = useCallback(
     async (lat: number, lng: number) => {
       if (!insideArgentina(lat, lng)) {
@@ -161,12 +146,11 @@ export function LocationPicker({ value, onChange, exacta, onExactaChange, contex
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false);
-        setView({ center: [coords.latitude, coords.longitude], zoom: 17 });
         pickPoint(coords.latitude, coords.longitude);
       },
       () => {
         setLocating(false);
-        setMessage('No pudimos obtener tu ubicación. Buscá la dirección o marcala en el mapa.');
+        setMessage('No pudimos obtener tu ubicación. Buscá la dirección.');
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -201,7 +185,7 @@ export function LocationPicker({ value, onChange, exacta, onExactaChange, contex
           Dirección
         </label>
         <p id={`${inputId}-ayuda`} className="text-xs text-slate-500 mb-2">
-          Escribí la calle y la altura y elegí una sugerencia, o marcá el punto en el mapa.
+          Escribí la calle y la altura y elegí una de las sugerencias.
         </p>
 
         <div className="relative">
@@ -266,7 +250,7 @@ export function LocationPicker({ value, onChange, exacta, onExactaChange, contex
           )}
           {open && !loading && suggestions.length === 0 && query.trim().length >= MIN_CHARS && (
             <p className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-2.5 text-sm text-slate-600">
-              No encontramos esa dirección. Probá sin el barrio o marcá el punto en el mapa.
+              No encontramos esa dirección. Probá sin el barrio o con una calle cercana.
             </p>
           )}
         </div>
@@ -293,21 +277,24 @@ export function LocationPicker({ value, onChange, exacta, onExactaChange, contex
         )}
       </div>
 
-      <LeafletMap
-        className="h-64 sm:h-80 w-full"
-        ariaLabel="Mapa para marcar la ubicación. Hacé click en el mapa o arrastrá el pin."
-        center={view.center}
-        zoom={view.zoom}
-        marker={hasPin ? [value.lat as number, value.lng as number] : null}
-        onPick={pickPoint}
-      />
+      {hasPin ? (
+        <GoogleMapEmbed
+          lat={value.lat as number}
+          lng={value.lng as number}
+          zoom={17}
+          title="Vista previa de la ubicación elegida"
+        />
+      ) : (
+        <p className="text-xs text-slate-500">
+          Cuando elijas una dirección, te mostramos el punto en el mapa para que lo confirmes.
+        </p>
+      )}
 
-      <p className="text-xs text-slate-500" aria-live="polite">
-        {message ??
-          (hasPin
-            ? 'Podés arrastrar el pin o hacer click en el mapa para ajustar el punto.'
-            : 'Tocá el mapa en el lugar de la propiedad para marcarla.')}
-      </p>
+      {message && (
+        <p className="text-xs text-red-600" role="alert">
+          {message}
+        </p>
+      )}
 
       <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
         <input

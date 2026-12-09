@@ -3,12 +3,8 @@
 /** Límites aproximados de Argentina (también validados en la base con un CHECK). */
 export const ARGENTINA_BOUNDS = { minLat: -56, maxLat: -21, minLng: -74, maxLng: -53 } as const;
 
-/** Centro por defecto del mapa: Corrientes / Resistencia (NEA). */
-export const DEFAULT_MAP_CENTER: [number, number] = [-27.47, -58.88];
-
-/** Tamaño de la grilla para ubicaciones aproximadas (~450 m) y radio del círculo que se muestra. */
+/** Tamaño de la grilla para ubicaciones aproximadas (~450 m). */
 const APPROX_GRID_DEGREES = 0.004;
-export const APPROX_RADIUS_METERS = 450;
 
 /**
  * Redondea coordenadas a una grilla fija. Se usa en el SERVIDOR antes de guardar cuando el
@@ -33,14 +29,3 @@ export function approximateStreetAddress(direccion: string): string {
   });
 }
 
-/**
- * Mapa base (imágenes del fondo). OpenStreetMap estándar: gratis y sin API key, con atribución
- * obligatoria y uso moderado (https://operations.osmfoundation.org/policies/tiles/).
- * Si el tráfico crece, cambiar a un proveedor con clave (ej. MapTiler) editando SOLO esto
- * y el img-src de la CSP en next.config.ts.
- */
-export const MAP_TILES = {
-  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  maxZoom: 19,
-} as const;

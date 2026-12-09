@@ -1,15 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { List, Map as MapIcon, SearchX, SlidersHorizontal } from 'lucide-react';
+import { SearchX, SlidersHorizontal } from 'lucide-react';
 import { searchProperties } from '@/actions/properties';
 import { getProvincias } from '@/actions/locations';
 import { PropertyCard } from '@/components/properties/property-card';
 import { FilterSidebar } from '@/components/search/filter-sidebar';
 import { GeoSelector } from '@/components/search/geo-selector';
 import { Pagination } from '@/components/search/pagination';
-import { ResultsMap, type MapListing } from '@/components/location/results-map';
 import { propertyFilterSchema } from '@/lib/validations/property';
-import { formatCurrency } from '@/lib/utils';
 
 export const metadata: Metadata = {
   title: 'Explorar Alquileres en Corrientes y Chaco',
@@ -28,8 +26,6 @@ const FILTER_KEYS = [
   'patio', 'aceptaMascotas', 'expensasIncluidas', 'amoblado', 'garantia',
 ];
 
-const MAP_LIMIT = 200;
-
 export default async function PropiedadesPage({ searchParams }: PropiedadesPageProps) {
   const resolvedParams = await searchParams;
 
@@ -37,56 +33,19 @@ export default async function PropiedadesPage({ searchParams }: PropiedadesPageP
   const params = Object.fromEntries(
     Object.entries(resolvedParams).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== '')
   );
-  const isMapView = params.vista === 'mapa';
-
-  const parsed = propertyFilterSchema.safeParse({
-    ...params,
-    ...(isMapView ? { soloConUbicacion: true, limit: MAP_LIMIT, page: 1 } : {}),
-  });
+  const parsed = propertyFilterSchema.safeParse(params);
   const filters = parsed.success ? parsed.data : propertyFilterSchema.parse({});
 
   const [provincias, searchResult] = await Promise.all([getProvincias(), searchProperties(filters)]);
   const { properties, totalCount, page: currentPage, totalPages } = searchResult;
 
-  const queryWithout = (keys: string[], extra: Record<string, string> = {}) => {
-    const q = new URLSearchParams(params);
-    keys.forEach((k) => q.delete(k));
-    Object.entries(extra).forEach(([k, v]) => q.set(k, v));
-    const s = q.toString();
-    return s ? `/propiedades?${s}` : '/propiedades';
-  };
-  const listHref = queryWithout(['vista', 'latMin', 'latMax', 'lngMin', 'lngMax']);
-  const mapHref = queryWithout(['page'], { vista: 'mapa' });
-  const hasAreaFilter = params.latMin != null;
   const activeFilters = FILTER_KEYS.filter((k) => params[k]).length;
-
-  const mapListings: MapListing[] = isMapView
-    ? properties
-        .filter((p) => p.latitud != null && p.longitud != null)
-        .map((p) => {
-          const portada = p.propiedad_fotos?.find((f) => f.es_portada) || p.propiedad_fotos?.[0];
-          return {
-            id: p.id,
-            titulo: p.titulo,
-            precioTexto: formatCurrency(p.precio_mensual, p.moneda),
-            ubicacion: [p.barrios?.nombre, p.localidades?.nombre].filter(Boolean).join(', '),
-            lat: Number(p.latitud),
-            lng: Number(p.longitud),
-            foto: portada?.storage_path ?? null,
-          };
-        })
-    : [];
 
   const filterSidebar = (
     <FilterSidebar
       key={new URLSearchParams(Object.entries(params).filter(([k]) => k !== 'page')).toString()}
     />
   );
-
-  const toggleClass = (active: boolean) =>
-    `inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition ${
-      active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-    }`;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -107,37 +66,9 @@ export default async function PropiedadesPage({ searchParams }: PropiedadesPageP
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Alquileres disponibles</h1>
           <p className="text-xs sm:text-sm text-slate-500" aria-live="polite">
-            {isMapView ? (
-              <>
-                <span className="font-semibold text-slate-800">{mapListings.length}</span> propiedades en el mapa
-                {totalCount > MAP_LIMIT && ` (mostrando las ${MAP_LIMIT} más recientes; acercá el mapa para ver más)`}.
-              </>
-            ) : (
-              <>
-                Se encontraron <span className="font-semibold text-slate-800">{totalCount}</span> propiedades.
-              </>
-            )}
-            {hasAreaFilter && (
-              <>
-                {' '}
-                <Link href={queryWithout(['latMin', 'latMax', 'lngMin', 'lngMax'])} className="font-semibold text-orange-700 hover:underline">
-                  Quitar filtro de zona
-                </Link>
-              </>
-            )}
+            Se encontraron <span className="font-semibold text-slate-800">{totalCount}</span> propiedades.
           </p>
         </div>
-
-        <nav aria-label="Tipo de vista" className="inline-flex p-1 rounded-xl bg-slate-100 self-start sm:self-auto">
-          <Link href={listHref} aria-current={!isMapView ? 'page' : undefined} className={toggleClass(!isMapView)}>
-            <List className="w-4 h-4" aria-hidden="true" />
-            Lista
-          </Link>
-          <Link href={mapHref} aria-current={isMapView ? 'page' : undefined} className={toggleClass(isMapView)}>
-            <MapIcon className="w-4 h-4" aria-hidden="true" />
-            Mapa
-          </Link>
-        </nav>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
@@ -159,25 +90,7 @@ export default async function PropiedadesPage({ searchParams }: PropiedadesPageP
 
         {/* Resultados */}
         <div className="lg:col-span-3">
-          {isMapView ? (
-            mapListings.length > 0 || hasAreaFilter ? (
-              <ResultsMap
-                listings={mapListings}
-                initialBounds={
-                  hasAreaFilter && filters.latMin != null && filters.latMax != null && filters.lngMin != null && filters.lngMax != null
-                    ? { latMin: filters.latMin, latMax: filters.latMax, lngMin: filters.lngMin, lngMax: filters.lngMax }
-                    : undefined
-                }
-              />
-            ) : (
-              <EmptyState
-                title="Todavía no hay avisos con ubicación para estos filtros"
-                text="Probá con la vista de lista: ahí aparecen también los avisos que no cargaron su ubicación en el mapa."
-                href={listHref}
-                cta="Ver como lista"
-              />
-            )
-          ) : properties.length > 0 ? (
+          {properties.length > 0 ? (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
                 {properties.map((property) => (

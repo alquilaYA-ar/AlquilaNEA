@@ -16,15 +16,9 @@ export const propertyFilterSchema = z.object({
   expensasIncluidas: z.coerce.boolean().optional(),
   amoblado: z.coerce.boolean().optional(),
   garantia: z.enum(['propietaria', 'seguro_caucion', 'recibo_sueldo', 'sin_garantia']).optional(),
-  // Vista de mapa: "buscar en esta zona" (rectángulo visible del mapa)
-  latMin: z.coerce.number().min(-90).max(90).optional(),
-  latMax: z.coerce.number().min(-90).max(90).optional(),
-  lngMin: z.coerce.number().min(-180).max(180).optional(),
-  lngMax: z.coerce.number().min(-180).max(180).optional(),
-  soloConUbicacion: z.coerce.boolean().optional(),
   ordenarPor: z.enum(['precio_asc', 'precio_desc', 'recientes']).default('recientes'),
   page: z.coerce.number().min(1).default(1),
-  limit: z.coerce.number().min(1).max(200).default(12),
+  limit: z.coerce.number().min(1).max(50).default(12),
 });
 
 export type PropertyFilterInput = z.infer<typeof propertyFilterSchema>;
