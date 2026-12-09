@@ -2,7 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Bed, Bath, Car, Sparkles, Building2, UserCheck, MessageCircle, MapPin, PawPrint } from 'lucide-react';
 import { Propiedad } from '@/types/database';
-import { formatCurrency, buildWhatsAppLink } from '@/lib/utils';
+import { formatCurrency, buildWhatsAppLink, getSiteUrl } from '@/lib/utils';
 
 interface PropertyCardProps {
   property: Propiedad;
@@ -14,7 +14,8 @@ export function PropertyCard({ property }: PropertyCardProps) {
   const imageUrl = portada?.storage_path || '/placeholder-property.svg';
 
   const whatsappNumber = property.profiles?.whatsapp || '';
-  const propertyUrl = typeof window !== 'undefined' ? `${window.location.origin}/propiedad/${property.id}` : `/propiedad/${property.id}`;
+  // Server Component: window no existe, así que usamos la URL absoluta del sitio
+  const propertyUrl = `${getSiteUrl()}/propiedad/${property.id}`;
   const whatsappLink = buildWhatsAppLink(whatsappNumber, property.titulo, property.precio_mensual, propertyUrl);
 
   const ubicacionTexto = [
@@ -26,7 +27,12 @@ export function PropertyCard({ property }: PropertyCardProps) {
   return (
     <article className="group bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden">
       {/* Imagen & Badges */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+      <Link
+        href={`/propiedad/${property.id}`}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="relative block aspect-[16/10] w-full overflow-hidden bg-slate-100"
+      >
         <Image
           src={imageUrl}
           alt={property.titulo}
@@ -63,7 +69,7 @@ export function PropertyCard({ property }: PropertyCardProps) {
             {property.tipo_inmueble}
           </span>
         </div>
-      </div>
+      </Link>
 
       {/* Contenido */}
       <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
@@ -139,7 +145,7 @@ export function PropertyCard({ property }: PropertyCardProps) {
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition"
-              title="Consultar por WhatsApp"
+              aria-label={`Consultar por WhatsApp: ${property.titulo}`}
             >
               <MessageCircle className="w-4 h-4 fill-white text-emerald-600" />
               <span>WhatsApp</span>

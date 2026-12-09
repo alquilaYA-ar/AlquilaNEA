@@ -147,9 +147,9 @@ export default function ContactoPage() {
           </div>
 
           {formSubmitted ? (
-            <div className="p-8 text-center space-y-4 bg-emerald-50 border border-emerald-200 rounded-2xl">
+            <div role="status" className="p-8 text-center space-y-4 bg-emerald-50 border border-emerald-200 rounded-2xl">
               <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
+                <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
               </div>
               <div className="space-y-1">
                 <h3 className="text-lg font-bold text-emerald-900">¡Mensaje enviado con éxito!</h3>
@@ -179,10 +179,11 @@ export default function ContactoPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  <label htmlFor="contacto-nombre" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Tu Nombre y Apellido *
                   </label>
                   <input
+                    id="contacto-nombre"
                     type="text"
                     required
                     minLength={2}
@@ -196,10 +197,11 @@ export default function ContactoPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  <label htmlFor="contacto-email" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Correo Electrónico *
                   </label>
                   <input
+                    id="contacto-email"
                     type="email"
                     required
                     maxLength={150}
@@ -214,10 +216,11 @@ export default function ContactoPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  <label htmlFor="contacto-telefono" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Teléfono / WhatsApp
                   </label>
                   <input
+                    id="contacto-telefono"
                     type="tel"
                     inputMode="tel"
                     maxLength={30}
@@ -231,10 +234,11 @@ export default function ContactoPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  <label htmlFor="contacto-motivo" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Motivo de Contacto
                   </label>
                   <select
+                    id="contacto-motivo"
                     value={formData.motivo}
                     onChange={(e) => setFormData({ ...formData, motivo: e.target.value })}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium"
@@ -248,10 +252,11 @@ export default function ContactoPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="contacto-mensaje" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Tu Mensaje *
                 </label>
                 <textarea
+                  id="contacto-mensaje"
                   rows={4}
                   required
                   minLength={10}
@@ -289,7 +294,7 @@ export default function ContactoPage() {
                 disabled={loading}
                 className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                <Send className="w-4 h-4" />
+                <Send className="w-4 h-4" aria-hidden="true" />
                 <span>{loading ? 'Enviando mensaje...' : 'Enviar Consulta'}</span>
               </button>
             </form>
@@ -299,7 +304,7 @@ export default function ContactoPage() {
         {/* Preguntas Frecuentes */}
         <div className="bg-slate-50 rounded-3xl border border-slate-200 p-6 space-y-4">
           <div className="flex items-center gap-2 text-slate-900 font-bold text-sm pb-2 border-b border-slate-200">
-            <HelpCircle className="w-4 h-4 text-orange-600" />
+            <HelpCircle className="w-4 h-4 text-orange-600" aria-hidden="true" />
             <span>Preguntas Frecuentes</span>
           </div>
 

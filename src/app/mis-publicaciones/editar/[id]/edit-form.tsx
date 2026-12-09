@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -48,6 +48,8 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
   const [newPreviews, setNewPreviews] = useState<string[]>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Form State (Datos editables del inmueble)
   const [formData, setFormData] = useState({
@@ -93,27 +95,59 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
   const totalCurrentPhotos = photos.length + newFiles.length;
 
   // Manejar selección de archivos nuevos con cupo dinámico
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
-    const { valid: files, error: fileError } = filterValidImages(Array.from(e.target.files));
-    e.target.value = '';
-    if (fileError) alert(fileError);
+  const addFiles = (incoming: FileList | File[]) => {
+    const { valid: files, error: fileError } = filterValidImages(Array.from(incoming));
+    setErrorMessage(fileError || null);
     if (files.length === 0) return;
     const availableSlots = photoLimit.maxPhotos - (photos.length + newFiles.length);
 
     if (availableSlots <= 0) {
-      alert(`Has alcanzado el límite máximo de ${photoLimit.maxPhotos} fotos para las características de este inmueble.`);
+      setErrorMessage(`Has alcanzado el límite máximo de ${photoLimit.maxPhotos} fotos para las características de este inmueble.`);
       return;
     }
 
     const filesToAdd = files.slice(0, availableSlots);
     if (files.length > availableSlots) {
-      alert(`Solo se agregaron ${availableSlots} foto(s) para no exceder el cupo máximo permitido (${photoLimit.maxPhotos} fotos).`);
+      setErrorMessage(`Solo se agregaron ${availableSlots} foto(s) para no exceder el cupo máximo permitido (${photoLimit.maxPhotos} fotos).`);
     }
 
     setNewFiles((prev) => [...prev, ...filesToAdd]);
     const previews = filesToAdd.map((file) => URL.createObjectURL(file));
     setNewPreviews((prev) => [...prev, ...previews]);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    const files = Array.from(e.target.files);
+    e.target.value = '';
+    addFiles(files);
+  };
+
+  const openFilePicker = () => {
+    if (uploadingPhotos) return;
+    fileInputRef.current?.click();
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (uploadingPhotos) return;
+    e.dataTransfer.dropEffect = 'copy';
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    // Ignorar si el puntero pasa a un elemento hijo de la zona
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (uploadingPhotos) return;
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      addFiles(e.dataTransfer.files);
+    }
   };
 
   const removeSelectedFile = (index: number) => {
@@ -290,7 +324,7 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
             href="/mis-publicaciones"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition mb-2"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Volver a Mis Publicaciones</span>
           </Link>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
@@ -300,14 +334,14 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
       </div>
 
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+        <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
           {errorMessage}
         </div>
       )}
 
       {successMessage && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div role="status" className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
           <span>{successMessage}</span>
         </div>
       )}
@@ -316,7 +350,7 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-2">
         <div className="flex items-center gap-2 text-slate-700">
           <div className="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-            <Lock className="w-4 h-4" />
+            <Lock className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
@@ -329,7 +363,7 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
         </div>
 
         <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900 pl-9">
-          <MapPin className="w-4 h-4 text-orange-600 shrink-0" />
+          <MapPin className="w-4 h-4 text-orange-600 shrink-0" aria-hidden="true" />
           <span>{ubicacionFijaTexto}</span>
           {property.direccion_calle && (
             <span className="text-slate-500 font-normal">• {property.direccion_calle}</span>
@@ -344,7 +378,7 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
-              <ImageIcon className="w-4 h-4" />
+              <ImageIcon className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">
@@ -400,25 +434,26 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
                     {/* Badge Portada */}
                     {isCover && (
                       <div className="absolute top-2 left-2 bg-orange-600 text-white text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md shadow-md flex items-center gap-1">
-                        <Star className="w-3 h-3 fill-white" />
+                        <Star className="w-3 h-3 fill-white" aria-hidden="true" />
                         <span>Portada</span>
                       </div>
                     )}
 
                     {/* Overlay con acciones */}
-                    <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-2.5">
+                    <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex flex-col justify-between p-2.5">
                       <div className="flex justify-end">
                         <button
                           type="button"
                           onClick={() => handleDeletePhoto(foto.id)}
                           disabled={isActionRunning}
                           title="Eliminar foto"
+                          aria-label={isCover ? 'Eliminar foto de portada' : 'Eliminar foto'}
                           className="w-8 h-8 rounded-lg bg-red-600 hover:bg-red-700 text-white flex items-center justify-center transition shadow cursor-pointer disabled:opacity-50"
                         >
                           {isActionRunning ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                           ) : (
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
                           )}
                         </button>
                       </div>
@@ -430,7 +465,7 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
                           disabled={isActionRunning}
                           className="w-full py-1.5 px-2 bg-white/95 hover:bg-white text-slate-800 text-[11px] font-bold rounded-lg transition shadow flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
-                          <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                          <Star className="w-3 h-3 text-amber-500 fill-amber-500" aria-hidden="true" />
                           <span>Hacer Portada</span>
                         </button>
                       )}
@@ -448,29 +483,52 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
 
         {/* Subida de nuevas fotos */}
         <div className="pt-4 border-t border-slate-100 space-y-4">
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <p id="editar-fotos-titulo" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
             Agregar Más Fotos
-          </label>
+          </p>
 
-          <label className="border-2 border-dashed border-slate-200 hover:border-orange-500 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition bg-slate-50 hover:bg-orange-50/20 block">
-            <input
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleFileChange}
-              disabled={uploadingPhotos}
-              className="hidden"
-            />
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleFileChange}
+            disabled={uploadingPhotos}
+            className="hidden"
+          />
+
+          <div
+            role="button"
+            tabIndex={uploadingPhotos ? -1 : 0}
+            aria-labelledby="editar-fotos-titulo"
+            aria-describedby="editar-fotos-ayuda"
+            aria-disabled={uploadingPhotos || undefined}
+            onClick={openFilePicker}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openFilePicker();
+              }
+            }}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 ${
+              isDragging
+                ? 'border-orange-500 bg-orange-50'
+                : 'border-slate-200 hover:border-orange-500 bg-slate-50 hover:bg-orange-50/20'
+            }`}
+          >
             <div className="w-10 h-10 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center mb-2">
-              <UploadCloud className="w-5 h-5" />
+              <UploadCloud className="w-5 h-5" aria-hidden="true" />
             </div>
             <p className="text-xs font-bold text-slate-800">
               Haz clic para seleccionar imágenes
             </p>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p id="editar-fotos-ayuda" className="text-[11px] text-slate-500 mt-1">
               JPG, PNG o WebP hasta 5MB por foto
             </p>
-          </label>
+          </div>
 
           {/* Previsualización de fotos recién seleccionadas */}
           {newPreviews.length > 0 && (
@@ -482,14 +540,15 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
                 {newPreviews.map((url, idx) => (
                   <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 group bg-slate-100">
-                    <img src={url} alt={`Nueva ${idx}`} className="w-full h-full object-cover" />
+                    <img src={url} alt={`Nueva foto ${idx + 1}`} className="w-full h-full object-cover" />
                     <button
                       type="button"
                       onClick={() => removeSelectedFile(idx)}
                       disabled={uploadingPhotos}
+                      aria-label={`Quitar nueva foto ${idx + 1}`}
                       className="absolute top-1 right-1 w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center hover:bg-red-700 transition cursor-pointer"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -516,12 +575,12 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
                 >
                   {uploadingPhotos ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                       <span>{uploadProgress || 'Subiendo...'}</span>
                     </>
                   ) : (
                     <>
-                      <UploadCloud className="w-3.5 h-3.5" />
+                      <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Subir {newFiles.length} foto{newFiles.length > 1 ? 's' : ''}</span>
                     </>
                   )}
@@ -539,10 +598,11 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
         {/* Título y Estado */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label htmlFor="editar-titulo" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Título del Aviso *
             </label>
             <input
+              id="editar-titulo"
               type="text"
               required
               value={formData.titulo}
@@ -553,10 +613,11 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label htmlFor="editar-estado" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Estado de la Publicación
             </label>
             <select
+              id="editar-estado"
               value={formData.estado}
               onChange={(e) =>
                 setFormData({
@@ -576,10 +637,11 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
         {/* Tipo de Inmueble y Características */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label htmlFor="editar-tipo" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Tipo de Inmueble
             </label>
             <select
+              id="editar-tipo"
               value={formData.tipoInmueble}
               onChange={(e) =>
                 setFormData({
@@ -598,10 +660,11 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label htmlFor="editar-ambientes" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Ambientes
             </label>
             <input
+              id="editar-ambientes"
               type="number"
               min={1}
               max={10}
@@ -612,10 +675,11 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label htmlFor="editar-dormitorios" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Dormitorios
             </label>
             <input
+              id="editar-dormitorios"
               type="number"
               min={0}
               max={10}
@@ -626,10 +690,11 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label htmlFor="editar-banos" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Baños
             </label>
             <input
+              id="editar-banos"
               type="number"
               min={1}
               max={10}
@@ -644,14 +709,15 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
         <div className="bg-orange-50/50 border border-orange-100 rounded-2xl p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">
+              <label htmlFor="editar-precio" className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">
                 Precio Mensual de Alquiler (ARS) *
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">
+                <span aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">
                   $
                 </span>
                 <input
+                  id="editar-precio"
                   type="number"
                   required
                   min={1}
@@ -663,10 +729,10 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">
+            <fieldset className="space-y-2 border-0 p-0 m-0 min-w-0">
+              <legend className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1 p-0">
                 Expensas
-              </label>
+              </legend>
               <div className="flex items-center gap-4 pt-1">
                 <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
                   <input
@@ -693,6 +759,7 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
               {!formData.expensasIncluidas && (
                 <input
                   type="number"
+                  aria-label="Monto de expensas extra (ARS)"
                   placeholder="Monto de expensas extra (ARS)"
                   value={formData.expensasMonto}
                 max={100000000}
@@ -700,15 +767,15 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
                   className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
                 />
               )}
-            </div>
+            </fieldset>
           </div>
         </div>
 
         {/* Amenities */}
-        <div>
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+        <fieldset className="border-0 p-0 m-0 min-w-0">
+          <legend className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 p-0">
             Comodidades y Servicios
-          </label>
+          </legend>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-medium text-slate-700">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -765,14 +832,15 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
               <span>Pileta / Piscina</span>
             </label>
           </div>
-        </div>
+        </fieldset>
 
         {/* Descripción */}
         <div>
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+          <label htmlFor="editar-descripcion" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
             Descripción Completa *
           </label>
           <textarea
+            id="editar-descripcion"
             rows={5}
             required
             value={formData.descripcion}
@@ -796,7 +864,7 @@ export function EditPropertyForm({ property }: EditPropertyFormProps) {
             disabled={loading}
             className="px-8 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-sm font-bold shadow-md transition disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+            {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
             <span>{loading ? 'Guardando cambios...' : 'Guardar Cambios'}</span>
           </button>
         </div>

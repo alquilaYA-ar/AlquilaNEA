@@ -6,7 +6,6 @@ import {
   PlusCircle,
   Pencil,
   Eye,
-  Trash2,
   PauseCircle,
   PlayCircle,
   CheckCircle2,
@@ -16,6 +15,7 @@ import {
 import { getCurrentUser } from '@/actions/auth';
 import { getMyProperties, deleteProperty, changePropertyStatus } from '@/actions/properties';
 import { formatCurrency } from '@/lib/utils';
+import { ConfirmDeleteButton } from '@/components/ui/confirm-delete-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -196,16 +196,16 @@ export default async function MisPublicacionesPage() {
                       <button
                         type="submit"
                         className="px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-                        title={prop.estado === 'activa' ? 'Pausar publicación' : 'Activar publicación'}
+                        aria-label={`${prop.estado === 'activa' ? 'Pausar' : 'Activar'} publicación: ${prop.titulo}`}
                       >
                         {prop.estado === 'activa' ? (
                           <>
-                            <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
+                            <PauseCircle className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
                             <span className="hidden sm:inline">Pausar</span>
                           </>
                         ) : (
                           <>
-                            <PlayCircle className="w-3.5 h-3.5 text-green-600" />
+                            <PlayCircle className="w-3.5 h-3.5 text-green-600" aria-hidden="true" />
                             <span className="hidden sm:inline">Activar</span>
                           </>
                         )}
@@ -219,13 +219,7 @@ export default async function MisPublicacionesPage() {
                         await deleteProperty(prop.id);
                       }}
                     >
-                      <button
-                        type="submit"
-                        className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
-                        title="Eliminar publicación"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <ConfirmDeleteButton itemLabel={prop.titulo} />
                     </form>
                   </div>
                 </div>

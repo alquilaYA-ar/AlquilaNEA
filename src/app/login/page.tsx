@@ -156,7 +156,7 @@ function LoginFormContent() {
       {/* Brand Header */}
       <div className="text-center space-y-2">
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-700 to-orange-500 flex items-center justify-center text-white mx-auto shadow-md">
-          <Building2 className="w-6 h-6 text-white" />
+          <Building2 className="w-6 h-6 text-white" aria-hidden="true" />
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
           {isRegister ? 'Registro de Anunciante' : 'Iniciar Sesión'}
@@ -171,14 +171,14 @@ function LoginFormContent() {
       {/* Card Formulario */}
       <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
         {isVerifiedParam && (
-          <div className="p-3.5 rounded-xl bg-green-50 border border-green-200 text-green-800 text-xs font-bold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />
+          <div role="status" className="p-3.5 rounded-xl bg-green-50 border border-green-200 text-green-800 text-xs font-bold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" aria-hidden="true" />
             <span>¡Tu correo ha sido confirmado exitosamente! Ingresá tu contraseña para continuar.</span>
           </div>
         )}
 
         {errorMessage && (
-          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+          <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
             {errorMessage}
           </div>
         )}
@@ -187,14 +187,15 @@ function LoginFormContent() {
           {isRegister && (
             <>
               {/* 1. Selector Tipo de Anunciante */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+              <fieldset className="border-0 p-0 m-0 min-w-0">
+                <legend className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 p-0">
                   ¿Qué tipo de anunciante sos? *
-                </label>
+                </legend>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => setTipoAnunciante('dueno_directo')}
+                    aria-pressed={tipoAnunciante === 'dueno_directo'}
                     className={`p-3 rounded-2xl border text-left transition ${
                       tipoAnunciante === 'dueno_directo'
                         ? 'border-orange-600 bg-orange-50 text-orange-950 font-bold shadow-sm'
@@ -202,7 +203,7 @@ function LoginFormContent() {
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold mb-0.5">
-                      <UserCheck className="w-4 h-4 text-orange-600" />
+                      <UserCheck className="w-4 h-4 text-orange-600" aria-hidden="true" />
                       <span>Dueño Directo</span>
                     </div>
                     <div className="text-[11px] text-slate-500 font-normal">Sin comisión inmobiliaria</div>
@@ -211,6 +212,7 @@ function LoginFormContent() {
                   <button
                     type="button"
                     onClick={() => setTipoAnunciante('inmobiliaria')}
+                    aria-pressed={tipoAnunciante === 'inmobiliaria'}
                     className={`p-3 rounded-2xl border text-left transition ${
                       tipoAnunciante === 'inmobiliaria'
                         ? 'border-blue-900 bg-blue-900 text-white font-bold shadow-sm'
@@ -218,22 +220,23 @@ function LoginFormContent() {
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold mb-0.5">
-                      <Building2 className="w-4 h-4 text-blue-300" />
+                      <Building2 className="w-4 h-4 text-blue-300" aria-hidden="true" />
                       <span>Inmobiliaria</span>
                     </div>
                     <div className="text-[11px] text-slate-400 font-normal">Empresa o matriculado</div>
                   </button>
                 </div>
-              </div>
+              </fieldset>
 
               {/* Si es Inmobiliaria: Nombre de Fantasía y Matrícula */}
               {tipoAnunciante === 'inmobiliaria' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-blue-50/60 rounded-2xl border border-blue-100">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    <label htmlFor="login-nombre-inmobiliaria" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                       Nombre de la Inmobiliaria *
                     </label>
                     <input
+                    id="login-nombre-inmobiliaria"
                       type="text"
                       required
                       placeholder="Ej: Gómez & Asoc."
@@ -243,10 +246,11 @@ function LoginFormContent() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    <label htmlFor="login-matricula" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                       Matrícula Profesional
                     </label>
                     <input
+                    id="login-matricula"
                       type="text"
                       maxLength={50}
                       placeholder="Ej: CPI-4821"
@@ -260,10 +264,11 @@ function LoginFormContent() {
 
               {/* Nombre de la persona o contacto */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="login-nombre" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   {tipoAnunciante === 'inmobiliaria' ? 'Nombre del Corredor / Contacto *' : 'Nombre y Apellido Completo *'}
                 </label>
                 <input
+                    id="login-nombre"
                   type="text"
                   required
                   minLength={2}
@@ -278,11 +283,12 @@ function LoginFormContent() {
 
               {/* WhatsApp de Contacto */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="login-whatsapp" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   WhatsApp para recibir consultas *
                 </label>
                 <div className="relative">
                   <input
+                    id="login-whatsapp"
                     type="tel"
                     inputMode="tel"
                     required
@@ -294,7 +300,7 @@ function LoginFormContent() {
                     onChange={(e) => setWhatsapp(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm pr-9 font-medium"
                   />
-                  <Phone className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+                  <Phone aria-hidden="true" className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1">
                   A este número te escribirán directamente los inquilinos interesados desde la web.
@@ -305,11 +311,12 @@ function LoginFormContent() {
 
           {/* Email */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label htmlFor="login-email" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Correo Electrónico *
             </label>
             <div className="relative">
               <input
+                    id="login-email"
                 type="email"
                 required
                 maxLength={150}
@@ -320,17 +327,18 @@ function LoginFormContent() {
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm pr-9"
               />
-              <Mail className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+              <Mail aria-hidden="true" className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
           {/* Contraseña */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label htmlFor="login-password" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Contraseña *
             </label>
             <div className="relative">
               <input
+                    id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 required
                 minLength={isRegister ? 8 : 1}
@@ -348,7 +356,7 @@ function LoginFormContent() {
                 title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
               </button>
             </div>
           </div>

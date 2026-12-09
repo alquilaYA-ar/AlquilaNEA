@@ -51,6 +51,7 @@ export default function PublicarPage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [uploadProgress, setUploadProgress] = useState<string>('');
+  const [isDragging, setIsDragging] = useState(false);
 
   // Form State (Solo datos del inmueble, los datos del anunciante provienen del perfil autenticado)
   const [formData, setFormData] = useState({
@@ -150,27 +151,52 @@ export default function PublicarPage() {
   });
 
   // Manejo de Fotos Locales con validación estricta de cupo
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
-    const { valid: files, error: fileError } = filterValidImages(Array.from(e.target.files));
-    e.target.value = '';
-    if (fileError) alert(fileError);
+  const addFiles = (incoming: FileList | File[]) => {
+    const { valid: files, error: fileError } = filterValidImages(Array.from(incoming));
+    setErrorMessage(fileError || null);
     if (files.length === 0) return;
     const availableSlots = photoLimit.maxPhotos - selectedFiles.length;
 
     if (availableSlots <= 0) {
-      alert(`Has alcanzado el límite máximo de ${photoLimit.maxPhotos} fotos para las características de este inmueble.`);
+      setErrorMessage(`Has alcanzado el límite máximo de ${photoLimit.maxPhotos} fotos para las características de este inmueble.`);
       return;
     }
 
     const filesToAdd = files.slice(0, availableSlots);
     if (files.length > availableSlots) {
-      alert(`Solo se agregaron ${availableSlots} foto(s) para no exceder el cupo máximo permitido (${photoLimit.maxPhotos} fotos).`);
+      setErrorMessage(`Solo se agregaron ${availableSlots} foto(s) para no exceder el cupo máximo permitido (${photoLimit.maxPhotos} fotos).`);
     }
 
     setSelectedFiles((prev) => [...prev, ...filesToAdd]);
     const newPreviews = filesToAdd.map((file) => URL.createObjectURL(file));
     setPreviewUrls((prev) => [...prev, ...newPreviews]);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    const files = Array.from(e.target.files);
+    e.target.value = '';
+    addFiles(files);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    // Ignorar si el puntero pasa a un elemento hijo de la zona
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      addFiles(e.dataTransfer.files);
+    }
   };
 
   const removePhoto = (index: number) => {
@@ -271,7 +297,7 @@ export default function PublicarPage() {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center space-y-6">
         <div className="w-16 h-16 bg-orange-100 text-orange-600 rounded-3xl flex items-center justify-center mx-auto shadow-sm">
-          <Lock className="w-8 h-8" />
+          <Lock className="w-8 h-8" aria-hidden="true" />
         </div>
         <div className="space-y-2">
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
@@ -303,9 +329,9 @@ export default function PublicarPage() {
   // Pantalla de éxito tras publicar
   if (success) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-6">
+      <div role="status" className="max-w-xl mx-auto px-4 py-16 text-center space-y-6">
         <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto">
-          <CheckCircle className="w-10 h-10" />
+          <CheckCircle className="w-10 h-10" aria-hidden="true" />
         </div>
         <h2 className="text-3xl font-extrabold text-slate-900">
           ¡Aviso Publicado con Éxito!
@@ -341,9 +367,9 @@ export default function PublicarPage() {
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white shrink-0">
             {currentProfile?.tipo_anunciante === 'inmobiliaria' ? (
-              <Building2 className="w-5 h-5 text-blue-300" />
+              <Building2 className="w-5 h-5 text-blue-300" aria-hidden="true" />
             ) : (
-              <UserCheck className="w-5 h-5 text-orange-400" />
+              <UserCheck className="w-5 h-5 text-orange-400" aria-hidden="true" />
             )}
           </div>
           <div>
@@ -371,7 +397,7 @@ export default function PublicarPage() {
       </div>
 
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+        <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
           {errorMessage}
         </div>
       )}
@@ -384,7 +410,10 @@ export default function PublicarPage() {
           { num: 2, label: 'Características y Precios' },
           { num: 3, label: 'Fotos y Confirmación' },
         ].map((s) => (
-          <div key={s.num} className="relative z-10 flex flex-col items-center bg-slate-50 px-2">
+          <div
+            key={s.num}
+            aria-current={step === s.num ? 'step' : undefined}
+            className="relative z-10 flex flex-col items-center bg-slate-50 px-2">
             <div
               className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition ${
                 step >= s.num
@@ -392,11 +421,19 @@ export default function PublicarPage() {
                   : 'bg-slate-200 text-slate-500'
               }`}
             >
-              {step > s.num ? <Check className="w-4 h-4" /> : s.num}
+              {step > s.num ? (
+                <>
+                  <Check className="w-4 h-4" aria-hidden="true" />
+                  <span className="sr-only">{s.num}</span>
+                </>
+              ) : (
+                s.num
+              )}
             </div>
             <span className="text-[11px] font-semibold mt-1 text-slate-600 hidden sm:block">
               {s.label}
             </span>
+            <span className="sr-only sm:hidden">{s.label}</span>
           </div>
         ))}
       </div>
@@ -407,16 +444,17 @@ export default function PublicarPage() {
         {step === 1 && (
           <div className="space-y-4">
             <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Building className="w-5 h-5 text-orange-600" />
+              <Building className="w-5 h-5 text-orange-600" aria-hidden="true" />
               <span>1. Ubicación Geográfica</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="publicar-provincia" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Provincia *
                 </label>
                 <select
+                  id="publicar-provincia"
                   value={formData.provinciaId}
                   onChange={(e) => setFormData({ ...formData, provinciaId: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium"
@@ -430,10 +468,11 @@ export default function PublicarPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="publicar-localidad" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Localidad / Ciudad *
                 </label>
                 <select
+                  id="publicar-localidad"
                   value={formData.localidadId}
                   onChange={(e) => setFormData({ ...formData, localidadId: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium"
@@ -447,10 +486,11 @@ export default function PublicarPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="publicar-barrio" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Barrio (Opcional)
                 </label>
                 <select
+                  id="publicar-barrio"
                   value={formData.barrioId}
                   onChange={(e) => setFormData({ ...formData, barrioId: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium"
@@ -466,10 +506,11 @@ export default function PublicarPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              <label htmlFor="publicar-direccion" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                 Calle y Altura aproximada (Opcional)
               </label>
               <input
+                id="publicar-direccion"
                 type="text"
                 placeholder="Ej: Junín al 900 o Av. Sarmiento 1200"
                 value={formData.direccionCalle}
@@ -495,15 +536,16 @@ export default function PublicarPage() {
         {step === 2 && (
           <div className="space-y-5">
             <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <DollarSign className="w-5 h-5 text-orange-600" />
+              <DollarSign className="w-5 h-5 text-orange-600" aria-hidden="true" />
               <span>2. Características y Precios</span>
             </h3>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              <label htmlFor="publicar-titulo" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                 Título del Aviso *
               </label>
               <input
+                id="publicar-titulo"
                 type="text"
                 required
                 placeholder="Ej: Departamento 2 ambientes luminoso en Camba Cuá"
@@ -516,10 +558,11 @@ export default function PublicarPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="publicar-tipo" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Tipo de Inmueble
                 </label>
                 <select
+                  id="publicar-tipo"
                   value={formData.tipoInmueble}
                   onChange={(e) => setFormData({ ...formData, tipoInmueble: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm capitalize"
@@ -533,10 +576,11 @@ export default function PublicarPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="publicar-ambientes" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Ambientes
                 </label>
                 <input
+                  id="publicar-ambientes"
                   type="number"
                   min="1"
                   max="10"
@@ -547,10 +591,11 @@ export default function PublicarPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="publicar-banos" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Baños
                 </label>
                 <input
+                  id="publicar-banos"
                   type="number"
                   min="1"
                   max="5"
@@ -564,10 +609,11 @@ export default function PublicarPage() {
             {/* PRECIO Y EXPENSAS */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-200">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label htmlFor="publicar-precio" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Precio Alquiler Mensual (ARS) *
                 </label>
                 <input
+                  id="publicar-precio"
                   type="number"
                   required
                   placeholder="350000"
@@ -578,10 +624,10 @@ export default function PublicarPage() {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              <fieldset className="border-0 p-0 m-0 min-w-0">
+                <legend className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 p-0">
                   Situación de Expensas
-                </label>
+                </legend>
                 <div className="space-y-2">
                   <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
                     <input
@@ -595,6 +641,7 @@ export default function PublicarPage() {
                   {!formData.expensasIncluidas && (
                     <input
                       type="number"
+                      aria-label="Monto de expensas extra (ARS)"
                       placeholder="Monto de expensas extra (ARS)"
                       value={formData.expensasMonto}
                 max={100000000}
@@ -603,14 +650,14 @@ export default function PublicarPage() {
                     />
                   )}
                 </div>
-              </div>
+              </fieldset>
             </div>
 
             {/* AMENITIES */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+            <fieldset className="border-0 p-0 m-0 min-w-0">
+              <legend className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 p-0">
                 Amenities y Comodidades
-              </label>
+              </legend>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-medium text-slate-700">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -658,13 +705,14 @@ export default function PublicarPage() {
                   <span>Aire Acondicionado</span>
                 </label>
               </div>
-            </div>
+            </fieldset>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              <label htmlFor="publicar-descripcion" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                 Descripción Completa *
               </label>
               <textarea
+                id="publicar-descripcion"
                 rows={4}
                 required
                 placeholder="Describí los detalles del inmueble, requisitos de ingreso, condiciones del contrato..."
@@ -698,7 +746,7 @@ export default function PublicarPage() {
         {step === 3 && (
           <div className="space-y-6">
             <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <ImageIcon className="w-5 h-5 text-orange-600" />
+              <ImageIcon className="w-5 h-5 text-orange-600" aria-hidden="true" />
               <span>3. Fotografías del Inmueble</span>
             </h3>
 
@@ -725,6 +773,7 @@ export default function PublicarPage() {
             <div>
               <input
                 ref={fileInputRef}
+                id="publicar-fotos"
                 type="file"
                 multiple
                 accept="image/jpeg,image/png,image/webp"
@@ -733,10 +782,26 @@ export default function PublicarPage() {
               />
 
               <div
+                role="button"
+                tabIndex={0}
+                aria-label="Seleccionar fotos del inmueble (también podés arrastrarlas aquí)"
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-300 hover:border-orange-500 rounded-2xl p-8 text-center cursor-pointer transition bg-slate-50/50"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 ${
+                  isDragging
+                    ? 'border-orange-500 bg-orange-50'
+                    : 'border-slate-300 hover:border-orange-500 bg-slate-50/50'
+                }`}
               >
-                <Upload className="w-10 h-10 text-slate-400 mx-auto mb-2" />
+                <Upload className="w-10 h-10 text-slate-400 mx-auto mb-2" aria-hidden="true" />
                 <p className="text-sm font-bold text-slate-800">
                   Hacé clic para seleccionar o arrastrá fotos del inmueble
                 </p>
@@ -755,7 +820,7 @@ export default function PublicarPage() {
                     >
                       <Image
                         src={url}
-                        alt={`Preview ${idx + 1}`}
+                        alt={`Vista previa de la foto ${idx + 1}`}
                         fill
                         className="object-cover"
                       />
@@ -770,9 +835,10 @@ export default function PublicarPage() {
                           e.stopPropagation();
                           removePhoto(idx);
                         }}
+                        aria-label={`Quitar foto ${idx + 1}`}
                         className="absolute top-1.5 right-1.5 bg-red-600 hover:bg-red-700 text-white rounded-full p-1 opacity-90 transition"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   ))}
@@ -791,8 +857,8 @@ export default function PublicarPage() {
 
               <div className="flex items-center gap-3">
                 {uploadProgress && (
-                  <span className="text-xs text-orange-700 font-semibold flex items-center gap-1.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span role="status" className="text-xs text-orange-700 font-semibold flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                     {uploadProgress}
                   </span>
                 )}
@@ -801,7 +867,7 @@ export default function PublicarPage() {
                   disabled={loading}
                   className="px-8 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-sm font-bold shadow-md transition disabled:opacity-50 flex items-center gap-2 cursor-pointer"
                 >
-                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                   <span>{loading ? 'Publicando...' : 'Confirmar y Publicar Aviso'}</span>
                 </button>
               </div>

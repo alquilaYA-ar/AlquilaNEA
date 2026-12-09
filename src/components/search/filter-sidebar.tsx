@@ -102,13 +102,14 @@ export function FilterSidebar() {
       </div>
 
       {/* 1. Tipo de Anunciante */}
-      <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+      <div role="group" aria-labelledby="filtro-anunciante">
+        <p id="filtro-anunciante" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Tipo de Anunciante
-        </label>
+        </p>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
+            aria-pressed={tipoAnunciante === 'dueno_directo'}
             onClick={() => setTipoAnunciante(tipoAnunciante === 'dueno_directo' ? '' : 'dueno_directo')}
             className={`py-2 px-3 text-xs font-semibold rounded-xl border text-center transition ${
               tipoAnunciante === 'dueno_directo'
@@ -120,6 +121,7 @@ export function FilterSidebar() {
           </button>
           <button
             type="button"
+            aria-pressed={tipoAnunciante === 'inmobiliaria'}
             onClick={() => setTipoAnunciante(tipoAnunciante === 'inmobiliaria' ? '' : 'inmobiliaria')}
             className={`py-2 px-3 text-xs font-semibold rounded-xl border text-center transition ${
               tipoAnunciante === 'inmobiliaria'
@@ -134,13 +136,14 @@ export function FilterSidebar() {
 
       {/* 2. Tipo de Inmueble */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+        <label htmlFor="filtro-tipo-inmueble" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Tipo de Inmueble
         </label>
         <select
+          id="filtro-tipo-inmueble"
           value={tipoInmueble}
           onChange={(e) => setTipoInmueble(e.target.value)}
-          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
         >
           <option value="">Todos los tipos</option>
           {Object.entries(TIPOS_INMUEBLE_LABELS).map(([value, label]) => (
@@ -152,10 +155,10 @@ export function FilterSidebar() {
       </div>
 
       {/* 3. Ambientes */}
-      <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+      <div role="group" aria-labelledby="filtro-ambientes">
+        <p id="filtro-ambientes" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Cantidad de Ambientes
-        </label>
+        </p>
         <div className="grid grid-cols-4 gap-1.5">
           {[
             { label: 'Mono', val: '1' },
@@ -166,10 +169,11 @@ export function FilterSidebar() {
             <button
               key={item.val}
               type="button"
+              aria-pressed={ambientes === item.val}
               onClick={() => setAmbientes(ambientes === item.val ? '' : item.val)}
               className={`py-2 text-xs font-semibold rounded-xl border text-center transition ${
                 ambientes === item.val
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                  ? 'bg-blue-900 text-white border-blue-900 shadow-sm'
                   : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
               }`}
             >
@@ -180,40 +184,44 @@ export function FilterSidebar() {
       </div>
 
       {/* 4. Rango de Precios */}
-      <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-          Precio Mensual (ARS)
-        </label>
+      <div role="group" aria-labelledby="filtro-precio">
+        <p id="filtro-precio" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+          Precio mensual
+        </p>
         <div className="grid grid-cols-2 gap-2">
           <input
             type="number"
             placeholder="Mínimo"
+            aria-label="Precio mínimo"
+            inputMode="numeric"
             value={precioMin}
             onChange={(e) => setPrecioMin(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
           <input
             type="number"
             placeholder="Máximo"
+            aria-label="Precio máximo"
+            inputMode="numeric"
             value={precioMax}
             onChange={(e) => setPrecioMax(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
         </div>
       </div>
 
       {/* 5. Comodidades y Características */}
-      <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+      <div role="group" aria-labelledby="filtro-comodidades">
+        <p id="filtro-comodidades" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Comodidades
-        </label>
+        </p>
         <div className="space-y-2 text-xs font-medium text-slate-700">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={cochera}
               onChange={(e) => setCochera(e.target.checked)}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              className="rounded border-slate-300 text-orange-600 focus:ring-orange-500"
             />
             <span>Con Cochera / Garage</span>
           </label>
@@ -222,7 +230,7 @@ export function FilterSidebar() {
               type="checkbox"
               checked={terrazaBalcon}
               onChange={(e) => setTerrazaBalcon(e.target.checked)}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              className="rounded border-slate-300 text-orange-600 focus:ring-orange-500"
             />
             <span>Balcón o Terraza</span>
           </label>
@@ -231,7 +239,7 @@ export function FilterSidebar() {
               type="checkbox"
               checked={patio}
               onChange={(e) => setPatio(e.target.checked)}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              className="rounded border-slate-300 text-orange-600 focus:ring-orange-500"
             />
             <span>Patio / Jardín</span>
           </label>
@@ -240,7 +248,7 @@ export function FilterSidebar() {
               type="checkbox"
               checked={aceptaMascotas}
               onChange={(e) => setAceptaMascotas(e.target.checked)}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              className="rounded border-slate-300 text-orange-600 focus:ring-orange-500"
             />
             <span>Acepta Mascotas</span>
           </label>
@@ -249,7 +257,7 @@ export function FilterSidebar() {
               type="checkbox"
               checked={expensasIncluidas}
               onChange={(e) => setExpensasIncluidas(e.target.checked)}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              className="rounded border-slate-300 text-orange-600 focus:ring-orange-500"
             />
             <span>Expensas Incluidas</span>
           </label>
@@ -258,13 +266,14 @@ export function FilterSidebar() {
 
       {/* 6. Ordenar por */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+        <label htmlFor="filtro-orden" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Ordenar Por
         </label>
         <select
+          id="filtro-orden"
           value={ordenarPor}
           onChange={(e) => setOrdenarPor(e.target.value)}
-          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
         >
           <option value="recientes">Más recientes & Destacados</option>
           <option value="precio_asc">Menor precio</option>
@@ -273,6 +282,7 @@ export function FilterSidebar() {
       </div>
 
       <button
+        type="button"
         onClick={aplicarFiltros}
         className="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition"
       >

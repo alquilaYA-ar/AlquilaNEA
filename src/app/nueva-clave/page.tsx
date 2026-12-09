@@ -34,9 +34,9 @@ export default function NuevaClavePage() {
     <div className="max-w-md mx-auto px-4 py-16">
       <div className="bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-8 space-y-5">
         {done ? (
-          <div className="text-center space-y-4">
+          <div role="status" className="text-center space-y-4">
             <div className="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-7 h-7" />
+              <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
             </div>
             <h1 className="text-xl font-extrabold text-slate-900">¡Contraseña actualizada!</h1>
             <Link href="/mis-publicaciones" className="inline-block px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-xl">
@@ -50,7 +50,11 @@ export default function NuevaClavePage() {
               <p className="text-xs text-slate-500">Mínimo 8 caracteres, con al menos una letra y un número.</p>
             </div>
             <div className="relative">
+              <label htmlFor="nueva-clave-password" className="sr-only">
+                Nueva contraseña
+              </label>
               <input
+                id="nueva-clave-password"
                 type={show ? 'text' : 'password'}
                 required
                 minLength={8}
@@ -67,10 +71,14 @@ export default function NuevaClavePage() {
                 aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
               >
-                {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {show ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
               </button>
             </div>
+            <label htmlFor="nueva-clave-confirmar" className="sr-only">
+              Repetí la contraseña
+            </label>
             <input
+              id="nueva-clave-confirmar"
               type={show ? 'text' : 'password'}
               required
               minLength={8}
@@ -81,13 +89,13 @@ export default function NuevaClavePage() {
               onChange={(e) => setConfirm(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
             />
-            {error && <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl">{error}</div>}
+            {error && <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl">{error}</div>}
             <button
               type="submit"
               disabled={isPending}
               className="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-xl shadow-md transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
             >
-              {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+              {isPending ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : null}
               <span>{isPending ? 'Guardando...' : 'Guardar contraseña'}</span>
             </button>
           </form>

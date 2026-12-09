@@ -46,25 +46,28 @@ export function Pagination({ currentPage, totalPages }: PaginationProps) {
       <Link
         href={buildUrl(currentPage - 1)}
         aria-disabled={currentPage <= 1}
+        tabIndex={currentPage <= 1 ? -1 : undefined}
+        aria-label="Página anterior"
         className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border text-sm font-bold transition ${
           currentPage <= 1
             ? 'border-slate-200 text-slate-300 pointer-events-none'
             : 'border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300'
         }`}
       >
-        <ChevronLeft className="w-4 h-4" />
+        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
       </Link>
 
       {visiblePages.map((page, idx) =>
         page === '...' ? (
-          <span key={`ellipsis-${idx}`} className="text-slate-400 px-1">
-            ...
+          <span key={`ellipsis-${idx}`} className="text-slate-500 px-1" aria-hidden="true">
+            …
           </span>
         ) : (
           <Link
             key={page}
             href={buildUrl(page as number)}
             aria-current={currentPage === page ? 'page' : undefined}
+            aria-label={`Página ${page}`}
             className={`inline-flex items-center justify-center w-9 h-9 rounded-xl text-sm font-bold transition ${
               currentPage === page
                 ? 'bg-slate-900 text-white shadow-sm'
@@ -79,13 +82,15 @@ export function Pagination({ currentPage, totalPages }: PaginationProps) {
       <Link
         href={buildUrl(currentPage + 1)}
         aria-disabled={currentPage >= totalPages}
+        tabIndex={currentPage >= totalPages ? -1 : undefined}
+        aria-label="Página siguiente"
         className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border text-sm font-bold transition ${
           currentPage >= totalPages
             ? 'border-slate-200 text-slate-300 pointer-events-none'
             : 'border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300'
         }`}
       >
-        <ChevronRight className="w-4 h-4" />
+        <ChevronRight className="w-4 h-4" aria-hidden="true" />
       </Link>
     </nav>
   );

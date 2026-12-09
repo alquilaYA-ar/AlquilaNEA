@@ -268,7 +268,6 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
                 <Bath className="w-5 h-5 text-emerald-600" />
                 <div>
                   <div className="font-bold text-slate-900">{property.banos} Baños</div>
-                  <div className="text-xs text-slate-500">Completos</div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -353,7 +352,7 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
                 {property.profiles?.nombre_inmobiliaria || property.profiles?.nombre_completo}
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                {isDuenoDirecto ? 'Propietario / Dueño Directo' : `Inmobiliaria • Matrícula: ${property.profiles?.matricula_inmobiliaria || 'Verificada'}`}
+                {isDuenoDirecto ? 'Propietario / Dueño Directo' : property.profiles?.matricula_inmobiliaria ? `Inmobiliaria • Matrícula: ${property.profiles.matricula_inmobiliaria}` : 'Inmobiliaria'}
               </p>
             </div>
 
@@ -381,7 +380,10 @@ export default async function PropiedadDetallePage({ params }: PropiedadDetalleP
             <div className="bg-slate-50 rounded-2xl p-4 text-xs text-slate-600 space-y-2 border border-slate-100">
               <div className="flex items-center gap-2 font-semibold text-slate-800">
                 <Calendar className="w-4 h-4 text-emerald-600" />
-                <span>Publicado recientemente</span>
+                <span>
+                  Publicado el{' '}
+                  {new Date(property.created_at).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                </span>
               </div>
               <p className="text-[11px] text-slate-500">
                 AlquilaNEA te conecta directamente con el propietario. No envíes dinero previo sin antes visitar el inmueble.

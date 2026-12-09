@@ -81,7 +81,9 @@ export function GeoSelector({
   }, [selectedLocalidad]);
 
   const handleSearch = () => {
-    const params = new URLSearchParams();
+    // En el listado (compact) se conservan los demás filtros activos; solo cambia la ubicación
+    const params = new URLSearchParams(compact ? window.location.search : '');
+    ['provinciaId', 'localidadId', 'barrioId', 'page'].forEach((k) => params.delete(k));
     if (selectedProvincia) params.set('provinciaId', selectedProvincia.toString());
     if (selectedLocalidad) params.set('localidadId', selectedLocalidad.toString());
     if (selectedBarrio) params.set('barrioId', selectedBarrio.toString());
@@ -98,11 +100,12 @@ export function GeoSelector({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* Selector 1: Provincia */}
         <div>
-          <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+          <label htmlFor="geo-provincia" className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
             1. Provincia
           </label>
           <div className="relative">
             <select
+              id="geo-provincia"
               value={selectedProvincia || ''}
               onChange={(e) => {
                 const val = e.target.value ? Number(e.target.value) : undefined;
@@ -127,11 +130,12 @@ export function GeoSelector({
 
         {/* Selector 2: Localidad */}
         <div>
-          <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+          <label htmlFor="geo-localidad" className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
             2. Localidad / Ciudad
           </label>
           <div className="relative">
             <select
+              id="geo-localidad"
               disabled={!selectedProvincia || loadingLocalidades}
               value={selectedLocalidad || ''}
               onChange={(e) => {
@@ -159,11 +163,12 @@ export function GeoSelector({
 
         {/* Selector 3: Barrio */}
         <div>
-          <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+          <label htmlFor="geo-barrio" className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
             3. Barrio (Opcional)
           </label>
           <div className="relative">
             <select
+              id="geo-barrio"
               disabled={!selectedLocalidad || loadingBarrios}
               value={selectedBarrio || ''}
               onChange={(e) => {

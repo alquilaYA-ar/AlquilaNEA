@@ -100,8 +100,11 @@ export default async function HomePage() {
             ))}
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500">
-            Cargando propiedades desde Supabase...
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-600">
+            Todavía no hay propiedades publicadas.{' '}
+            <a href="/publicar" className="font-semibold text-orange-700 hover:underline">
+              Publicá la tuya gratis
+            </a>
           </div>
         )}
       </section>

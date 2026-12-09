@@ -52,6 +52,7 @@ export default async function PropiedadesPage({ searchParams }: PropiedadesPageP
       {/* Selector Geográfico Superior */}
       <div>
         <GeoSelector
+          key={`${filters.provinciaId ?? ''}-${filters.localidadId ?? ''}-${filters.barrioId ?? ''}`}
           provincias={provincias}
           initialProvinciaId={filters.provinciaId}
           initialLocalidadId={filters.localidadId}
@@ -76,7 +77,11 @@ export default async function PropiedadesPage({ searchParams }: PropiedadesPageP
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
         {/* Sidebar Filtros */}
         <div className="lg:col-span-1">
-          <FilterSidebar />
+          <FilterSidebar
+            key={new URLSearchParams(
+              Object.entries(resolvedParams).filter(([k, v]) => k !== 'page' && typeof v === 'string') as [string, string][]
+            ).toString()}
+          />
         </div>
 
         {/* Listado de Propiedades */}
