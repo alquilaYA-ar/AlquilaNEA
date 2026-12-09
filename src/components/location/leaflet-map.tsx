@@ -4,6 +4,7 @@
 import 'leaflet/dist/leaflet.css';
 import { useEffect } from 'react';
 import L from 'leaflet';
+import { MAP_TILES } from '@/lib/location';
 import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from 'react-leaflet';
 
 // Pin propio (divIcon) para no depender de las imágenes por defecto de Leaflet.
@@ -14,9 +15,6 @@ const pinIcon = L.divIcon({
   iconAnchor: [16, 42],
 });
 
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
 export interface LeafletMapProps {
   center: [number, number];
@@ -53,7 +51,7 @@ export default function LeafletMap({ center, zoom, marker, approxRadiusMeters, o
         scrollWheelZoom={false}
         className="h-full w-full rounded-2xl z-0"
       >
-        <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} subdomains="abcd" maxZoom={19} />
+        <TileLayer url={MAP_TILES.url} attribution={MAP_TILES.attribution} maxZoom={MAP_TILES.maxZoom} />
         <Recenter center={center} zoom={zoom} />
         {onPick && <ClickToPick onPick={onPick} />}
 

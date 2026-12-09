@@ -32,3 +32,15 @@ export function approximateStreetAddress(direccion: string): string {
     return (centena > 0 ? `${base} al ${centena}${resto}` : `${base}${resto}`).trim();
   });
 }
+
+/**
+ * Mapa base (imágenes del fondo). OpenStreetMap estándar: gratis y sin API key, con atribución
+ * obligatoria y uso moderado (https://operations.osmfoundation.org/policies/tiles/).
+ * Si el tráfico crece, cambiar a un proveedor con clave (ej. MapTiler) editando SOLO esto
+ * y el img-src de la CSP en next.config.ts.
+ */
+export const MAP_TILES = {
+  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom: 19,
+} as const;

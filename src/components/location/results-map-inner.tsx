@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
-import { DEFAULT_MAP_CENTER } from '@/lib/location';
+import { DEFAULT_MAP_CENTER, MAP_TILES } from '@/lib/location';
 
 export interface MapListing {
   id: string;
@@ -31,9 +31,6 @@ interface Props {
   onSearchArea: (bounds: MapBounds) => void;
 }
 
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
 function priceIcon(text: string) {
   const safe = text.replace(/[<>&"]/g, '');
@@ -84,7 +81,7 @@ export default function ResultsMapInner({ listings, initialBounds, onSearchArea 
         className="h-full w-full rounded-2xl z-0"
         whenReady={() => setTimeout(() => setReady(true), 600)}
       >
-        <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} subdomains="abcd" maxZoom={19} />
+        <TileLayer url={MAP_TILES.url} attribution={MAP_TILES.attribution} maxZoom={MAP_TILES.maxZoom} />
         <FitToContent listings={listings} initialBounds={initialBounds} />
         <TrackMoves onMoved={(b) => ready && setMoved(b)} />
         {listings.map((l) => (

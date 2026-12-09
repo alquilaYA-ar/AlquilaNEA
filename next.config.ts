@@ -11,7 +11,7 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://${supabaseHost} https://images.unsplash.com https://*.basemaps.cartocdn.com`,
+  `img-src 'self' data: blob: https://${supabaseHost} https://images.unsplash.com https://tile.openstreetmap.org`,
   "font-src 'self' data:",
   `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://photon.komoot.io${isDev ? " ws://localhost:*" : ""}`,
   "frame-ancestors 'none'",
